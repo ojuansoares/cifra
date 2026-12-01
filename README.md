@@ -1,0 +1,232 @@
+<div align="center">
+
+<h1 align="center"><img src="mobile/src/assets/icon.png" width="48" align="absmiddle" /> CIFRA</h1>
+
+**App financeiro iOS para gestão de custos e receitas de estabelecimentos**
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/) [![React Native](https://img.shields.io/badge/React_Native-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://reactnative.dev/) [![Expo](https://img.shields.io/badge/Expo-000020?style=flat-square&logo=expo&logoColor=white)](https://expo.dev/) [![Redux](https://img.shields.io/badge/Redux_Toolkit-764ABC?style=flat-square&logo=redux&logoColor=white)](https://redux-toolkit.js.org/) [![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/) [![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/) [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/) [![Axios](https://img.shields.io/badge/Axios-5A29E4?style=flat-square&logo=axios&logoColor=white)](https://axios-http.com/)
+
+</div>
+
+---
+
+## Sobre o projeto
+
+**CIFRA** é um aplicativo **iOS** para o dono de um estabelecimento responder, em segundos:
+
+- Quanto **gasto** por mês (custos fixos e variáveis)?
+- Quanto **recebo** (vendas, serviços)?
+- **Quanto sobra** e quanto **preciso pagar** (fornecedores, impostos, aluguel)?
+- Estou com **margem saudável** ou no vermelho?
+
+Herda a arquitetura e o estilo de código do **PetLink** (mesmo padrão de pastas, UI kit e Redux Toolkit), com tema **Emerald Finance** e visual iOS moderno (tab bar glass com blur).
+
+---
+
+## Funcionalidades
+
+| Área | Funcionalidades |
+|---|---|
+| **Auth** | Registro, login e sessão **offline** (SecureStore) — pronta para trocar por API/Supabase |
+| **Home** | Saldo do mês, receitas, custos e próximos pagamentos |
+| **Lançamentos** | Lista de custos e receitas com filtros (Dados de exemplo — CRUD em breve) |
+| **Relatórios** | Margem, custo fixo, ponto de equilíbrio e evolução do saldo (placeholders) |
+| **Perfil** | Dados da conta, tema claro/escuro/auto, sair |
+| **App** | Tema Emerald Finance (light/dark), tab bar glass iOS, gradientes, toasts, ConfirmModal |
+
+---
+
+## Arquitetura
+
+```
+cifra/
+├── CIFRA-PLAN.md      # Plano vivo do produto (status, entidades, backlog)
+├── mobile/            # React Native (Expo) — iOS
+│   └── src/
+│       ├── api/           # Axios (preparado p/ API)
+│       ├── components/ui/ # Button, Card, Input, Typography, AppToast...
+│       ├── data/          # repositories offline (futuro sync)
+│       ├── hooks/         # useTheme
+│       ├── navigation/    # RootNavigator, AuthStack, AppTabs (glass)
+│       ├── screens/       # Login, Register, Home, Entries, Reports, Profile...
+│       ├── store/         # Redux Toolkit (auth, ui)
+│       │   └── slices/
+│       ├── theme/         # Tokens Emerald Finance (light/dark)
+│       └── utils/         # localAuth, authStorage (SecureStore)
+│
+└── server/            # Node.js + Express (API)
+    └── src/
+        ├── config/        # env (Zod), supabase (preparado)
+        ├── middlewares/   # auth JWT
+        ├── modules/auth/  # routes → controller → service
+        ├── shared/        # AppError
+        ├── app.ts
+        └── server.ts
+```
+
+**Fluxo de dados (atual → futuro):**
+
+```
+Agora:   App (Redux) → localAuth (SecureStore) → offline-first
+Depois:  App (Redux) → Axios (JWT) → Node.js BFF → Supabase (PostgreSQL + Auth)
+```
+
+---
+
+## Banco de dados (preparado — vincular depois)
+
+Ainda sem banco ativo. O env já está pronto para **Supabase (PostgreSQL)**:
+
+```
+estabelecimentos   → dados do negócio (nome, tipo, moeda)
+users              → usuários (estende auth.users)
+categories         → categorias de custo/receita
+entries            → lançamentos (custo | receita, valor, data, recorrência)
+payments           → contas a pagar/receber (vencimento, status)
+budgets            → metas/orçamentos por categoria
+```
+
+> Schema detalhado e modelo de entidades: ver [`CIFRA-PLAN.md`](./CIFRA-PLAN.md).
+
+---
+
+## Stack técnica
+
+### Mobile
+- **React Native** com Expo SDK 55 (alvo: **iOS**)
+- **TypeScript** em todo o projeto
+- **Redux Toolkit** — auth e UI global
+- **React Navigation** — AuthStack + bottom tabs + stack
+- **expo-secure-store** — sessão e contas offline
+- **expo-blur / expo-linear-gradient** — visual glass iOS
+- **Nunito** — tipografia
+- **Jest** — testes (tema + auth local)
+
+### Backend
+- **Node.js + Express** — API REST (BFF)
+- **TypeScript** + **Zod** — env validado
+- **Supabase** — preparado (auth + PostgreSQL)
+- **JWT** — middleware de autenticação
+- **Jest** — testes
+
+---
+
+## Status atual
+
+### ✅ Concluído (Fases 1–6)
+- [x] Monorepo `mobile/` + `server/`
+- [x] Tema Emerald Finance (light/dark + tokens income/expense)
+- [x] UI kit herdado do PetLink (Button, Card, Input, Typography, Toast, ConfirmModal...)
+- [x] Auth offline: registro, login, hidratação de sessão (SecureStore)
+- [x] Telas: AuthWelcome, Login, Register, ForgotPassword
+- [x] Tabs glass: Home, Lançamentos, Relatórios, Perfil
+- [x] Configurações (tema, dados, sobre)
+- [x] Server: `/health`, módulo `auth` (stub), middleware JWT
+- [x] `.env.example` mobile e server
+- [x] CI GitHub Actions (tsc + test)
+- [x] Testes: 7 mobile + 2 server passando
+
+### ⏳ Próximo
+- [ ] Vincular Supabase (envs + trocar thunks locais por API)
+- [ ] CRUD de Lançamentos (custos e receitas reais)
+- [ ] Categorias padrão e recorrências
+- [ ] Relatórios com gráficos reais
+- [ ] Build EAS iOS
+
+---
+
+## Instalação
+
+### Pré-requisitos
+- Node.js 18+
+- [Conta Expo](https://expo.dev) (para EAS Build iOS)
+- Conta no [Supabase](https://supabase.com) (quando for vincular o banco)
+- Para rodar no iPhone: **Mac** com Xcode (build local) ou **EAS Build** (nuvem)
+
+### 1. Clone o repositório
+
+```bash
+git clone https://github.com/SEU_USUARIO/cifra.git
+cd cifra
+```
+
+### 2. Configure o backend
+
+```bash
+cd server
+npm install
+cp .env.example .env
+npm run dev
+```
+
+API sobe em `http://localhost:3000/health`.
+
+### 3. Configure o mobile
+
+```bash
+cd mobile
+npm install
+cp .env.example .env
+npm start
+```
+
+> Enquanto o banco não está vinculado, o login funciona **100% offline** — basta registrar e entrar.
+
+### 4. Build iOS (quando for publicar)
+
+```bash
+cd mobile
+npx eas build --platform ios --profile production
+```
+
+---
+
+## Comandos
+
+| Onde | Comando | O que faz |
+|---|---|---|
+| mobile | `npm start` | Expo dev server |
+| mobile | `npm run ios` | Build local iOS (precisa Mac) |
+| mobile | `npm test` | Testes Jest |
+| mobile | `npm run typecheck` | Validação TypeScript |
+| server | `npm run dev` | API em dev (porta 3000) |
+| server | `npm test` | Testes Jest |
+| server | `npm run typecheck` | Validação TypeScript |
+
+---
+
+## Variáveis de ambiente
+
+### Mobile (`.env`)
+
+| Variável | Descrição |
+|---|---|
+| `EXPO_PUBLIC_API_URL` | URL do backend Node.js |
+| `EXPO_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Chave anon pública |
+| `EXPO_PUBLIC_ENABLE_NATIVE_DB` | Ativa DB offline nativo (futuro) |
+
+### Server (`.env`)
+
+| Variável | Descrição |
+|---|---|
+| `PORT` | Porta da API (padrão 3000) |
+| `SUPABASE_URL` | URL do projeto Supabase |
+| `SUPABASE_ANON_KEY` | Chave anon |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave admin (nunca expor no app) |
+| `JWT_SECRET` | Secret para assinar tokens |
+| `CORS_ORIGIN` | Origens liberadas (`*` em dev) |
+
+---
+
+## Documentação
+
+- [`CIFRA-PLAN.md`](./CIFRA-PLAN.md) — plano vivo: escopo financeiro, entidades, backlog e decisões
+
+---
+
+<div align="center">
+
+Feito por [Juan Soares](https://github.com/ojuansoares) · 2026
+
+</div>
