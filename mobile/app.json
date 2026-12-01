@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "CIFRA",
+    "slug": "cifra",
+    "scheme": "cifra",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./src/assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./src/assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#059669"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cifra.app",
+      "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": false
+      }
+    },
+    "web": {
+      "favicon": "./src/assets/favicon.png"
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-linear-gradient",
+        {}
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
