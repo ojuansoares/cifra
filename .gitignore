@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+build/
+coverage/
+*.log
+.env
+.env.local
+.DS_Store
+*.tsbuildinfo
+ios/
+android/
+google-services.json
+*.jks
+*.p12
+*.mobileprovision
+credentials/
