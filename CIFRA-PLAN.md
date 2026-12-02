@@ -83,6 +83,7 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 | **5** | Env preparado + server scaffold + docs | ✅ Concluída |
 | **6** | Verificação (tsc + testes) | ✅ Concluída |
 | **7** | Offline-first: migration SQL + repositories AsyncStorage + CRs (estabelecimento, categorias, lançamentos) + Home com saldo real + bugfixes auth server | ✅ Concluída |
+| **7b** | Relatórios reais (margem, custo fixo, ponto de equilíbrio, evolução 6 meses) + estrutura CRs no server (memória) | ✅ Concluída |
 | **8** | Vincular Supabase (rodar migration, trocar repos por API) | ⬜ Pendente |
 | **9** | Server CRs ligados ao Postgres | ⬜ Pendente |
 

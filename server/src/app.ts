@@ -3,6 +3,9 @@ import cors from 'cors'
 import { env } from './config/env'
 import { AppError } from './shared/AppError'
 import authRoutes from './modules/auth/auth.routes'
+import establishmentsRoutes from './modules/establishments/establishments.routes'
+import categoriesRoutes from './modules/categories/categories.routes'
+import entriesRoutes from './modules/entries/entries.routes'
 import { requireAuth } from './middlewares/auth.middleware'
 
 const app = express()
@@ -35,6 +38,9 @@ app.get('/health', (_req, res) => {
 })
 
 app.use('/auth', authRoutes)
+app.use('/establishments', establishmentsRoutes)
+app.use('/categories', categoriesRoutes)
+app.use('/entries', entriesRoutes)
 
 app.get('/me/protected', requireAuth, (req, res) => {
   res.json({ ok: true, auth: req.auth })

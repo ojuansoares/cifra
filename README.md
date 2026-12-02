@@ -28,9 +28,11 @@ Herda a arquitetura e o estilo de código do **PetLink** (mesmo padrão de pasta
 | Área | Funcionalidades |
 |---|---|
 | **Auth** | Registro, login e sessão **offline** (SecureStore) — pronta para trocar por API/Supabase |
-| **Home** | Saldo do mês, receitas, custos e próximos pagamentos |
-| **Lançamentos** | Lista de custos e receitas com filtros (Dados de exemplo — CRUD em breve) |
-| **Relatórios** | Margem, custo fixo, ponto de equilíbrio e evolução do saldo (placeholders) |
+| **Home** | Saldo do mês, receitas, custos e próximos pagamentos (reais) |
+| **Lançamentos** | CRUD completo offline: criar, editar, excluir, filtros Todos/Custos/Receitas |
+| **Categorias** | Seed de 8 categorias padrão + CRUD (custo/receita) |
+| **Estabelecimento** | Multi-negócio: criar, editar, ativar |
+| **Relatórios** | Margem, custo fixo, ponto de equilíbrio, evolução de 6 meses (reais) |
 | **Perfil** | Dados da conta, tema claro/escuro/auto, sair |
 | **App** | Tema Emerald Finance (light/dark), tab bar glass iOS, gradientes, toasts, ConfirmModal |
 
@@ -113,24 +115,27 @@ budgets            → metas/orçamentos por categoria
 
 ## Status atual
 
-### ✅ Concluído (Fases 1–6)
+### ✅ Concluído (Fases 1–7b)
 - [x] Monorepo `mobile/` + `server/`
 - [x] Tema Emerald Finance (light/dark + tokens income/expense)
 - [x] UI kit herdado do PetLink (Button, Card, Input, Typography, Toast, ConfirmModal...)
 - [x] Auth offline: registro, login, hidratação de sessão (SecureStore)
+- [x] Auth server: JWT real + `dotenv` + `/auth/me` protegido
 - [x] Telas: AuthWelcome, Login, Register, ForgotPassword
 - [x] Tabs glass: Home, Lançamentos, Relatórios, Perfil
-- [x] Configurações (tema, dados, sobre)
-- [x] Server: `/health`, módulo `auth` (stub), middleware JWT
+- [x] **CRUD offline** de Lançamentos, Categorias (seed 8) e Estabelecimentos (multi)
+- [x] **Home com saldo/receitas/custos reais** do mês
+- [x] **Relatórios reais**: margem, custo fixo, ponto de equilíbrio, evolução 6 meses
+- [x] Migration SQL `001_cifra_core.sql` (pronta p/ Supabase)
+- [x] Server CRs estruturados (`/establishments`, `/categories`, `/entries`) em memória
 - [x] `.env.example` mobile e server
 - [x] CI GitHub Actions (tsc + test)
-- [x] Testes: 7 mobile + 2 server passando
+- [x] Testes: 15 mobile + 18 server passando
 
 ### ⏳ Próximo
-- [ ] Vincular Supabase (envs + trocar thunks locais por API)
-- [ ] CRUD de Lançamentos (custos e receitas reais)
-- [ ] Categorias padrão e recorrências
-- [ ] Relatórios com gráficos reais
+- [ ] Vincular Supabase (envs + rodar migration + trocar repos por API)
+- [ ] Recorrências mensais automáticas
+- [ ] Gráficos avançados (svg/victory)
 - [ ] Build EAS iOS
 
 ---
