@@ -82,6 +82,20 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 | **4** | App shell — tabs glass (Home, Lançamentos, Relatórios, Perfil) | ✅ Concluída |
 | **5** | Env preparado + server scaffold + docs | ✅ Concluída |
 | **6** | Verificação (tsc + testes) | ✅ Concluída |
+| **7** | Offline-first: migration SQL + repositories AsyncStorage + CRs (estabelecimento, categorias, lançamentos) + Home com saldo real + bugfixes auth server | ✅ Concluída |
+| **8** | Vincular Supabase (rodar migration, trocar repos por API) | ⬜ Pendente |
+| **9** | Server CRs ligados ao Postgres | ⬜ Pendente |
+
+### 7.1 Como aplicar o banco depois (Supabase)
+
+1. Criar projeto em https://supabase.com
+2. Copiar URL + anon key para `server/.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`)
+3. Abrir **SQL Editor** do Supabase
+4. Colar e executar `server/src/migrations/001_cifra_core.sql`
+5. Trocar repositories mobile (AsyncStorage) por chamadas PostgREST/Supabase
+6. Trocar auth local do server por Supabase Auth
+
+> Enquanto isso, o app roda 100% offline com AsyncStorage.
 
 ---
 

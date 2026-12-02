@@ -8,4 +8,7 @@ export type AuthStackParamList = {
 export type AppStackParamList = {
   Tabs: undefined
   Settings: undefined
+  EntryForm: { entryId?: string } | undefined
+  Categories: undefined
+  Establishment: undefined
 }

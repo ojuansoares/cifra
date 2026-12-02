@@ -8,6 +8,9 @@ import { tokens, withAlpha } from '../theme'
 import AuthStack from './AuthStack'
 import AppTabs from './AppTabs'
 import SettingsScreen from '../screens/SettingsScreen'
+import EntryFormScreen from '../screens/EntryFormScreen'
+import CategoriesScreen from '../screens/CategoriesScreen'
+import EstablishmentScreen from '../screens/EstablishmentScreen'
 import { AppStackParamList } from './types'
 
 const AppStack = createStackNavigator<AppStackParamList>()
@@ -40,6 +43,23 @@ function AuthenticatedNavigator() {
         options={{
           title: 'Configurações',
         }}
+      />
+      <AppStack.Screen
+        name="EntryForm"
+        component={EntryFormScreen}
+        options={({ route }) => ({
+          title: route.params?.entryId ? 'Editar lançamento' : 'Novo lançamento',
+        })}
+      />
+      <AppStack.Screen
+        name="Categories"
+        component={CategoriesScreen}
+        options={{ title: 'Categorias' }}
+      />
+      <AppStack.Screen
+        name="Establishment"
+        component={EstablishmentScreen}
+        options={{ title: 'Estabelecimento' }}
       />
     </AppStack.Navigator>
   )

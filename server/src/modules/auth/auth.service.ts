@@ -1,7 +1,10 @@
+import jwt from 'jsonwebtoken'
 import { AppError } from '../../shared/AppError'
+import { env } from '../../config/env'
 
-// ─── Auth offline-first (stub) ────────────────────────────────
+// ─── Auth offline-first (stub com JWT real) ──────────────────
 // Ainda sem banco: guarda usuários em memória para o scaffold subir.
+// Tokens são JWT assinados com JWT_SECRET (compatível com requireAuth).
 // Substituir por Supabase Auth + Postgres no próximo passo.
 
 interface StoredUser {
@@ -31,6 +34,20 @@ function toPublicUser(user: StoredUser) {
   }
 }
 
+function signTokens(user: StoredUser): {
+  accessToken: string
+  refreshToken: string
+} {
+  const payload = { userId: user.id, email: user.email }
+  const accessToken = jwt.sign(payload, env.JWT_SECRET, { expiresIn: '7d' })
+  const refreshToken = jwt.sign(
+    { userId: user.id, type: 'refresh' },
+    env.JWT_SECRET,
+    { expiresIn: '30d' }
+  )
+  return { accessToken, refreshToken }
+}
+
 export const authService = {
   async register(payload: { name?: string; email?: string; password?: string }) {
     const name = payload.name?.trim()
@@ -56,8 +73,7 @@ export const authService = {
     memoryUsers.set(email, user)
 
     return {
-      accessToken: `dev_at_${user.id}`,
-      refreshToken: `dev_rt_${user.id}`,
+      ...signTokens(user),
       user: toPublicUser(user),
     }
   },
@@ -76,8 +92,7 @@ export const authService = {
     }
 
     return {
-      accessToken: `dev_at_${user.id}`,
-      refreshToken: `dev_rt_${user.id}`,
+      ...signTokens(user),
       user: toPublicUser(user),
     }
   },

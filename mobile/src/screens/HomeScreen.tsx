@@ -1,12 +1,22 @@
-import React from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import React, { useCallback, useMemo } from 'react'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
+import { format, parseISO } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 import { Card } from '../components/ui/Card'
 import { Heading, Text } from '../components/ui/Typography'
 import { useTheme } from '../hooks/useTheme'
-import { useAppSelector } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
 import { selectUser } from '../store/slices/authSlice'
+import {
+  fetchEntriesThunk,
+  selectEntries,
+  selectMonthSummary,
+} from '../store/slices/entriesSlice'
+import { selectActiveEstablishment } from '../store/slices/establishmentsSlice'
+import { fetchCategoriesThunk, selectCategories } from '../store/slices/categoriesSlice'
 import { globalLayout } from '../theme/globalStyles'
 
 function formatBRL(value: number): string {
@@ -51,7 +61,38 @@ function StatCard({
 
 export default function HomeScreen() {
   const { colors, withAlpha } = useTheme()
+  const dispatch = useAppDispatch()
+  const navigation = useNavigation<any>()
   const user = useAppSelector(selectUser)
+  const establishment = useAppSelector(selectActiveEstablishment)
+  const entries = useAppSelector(selectEntries)
+  const summary = useAppSelector(selectMonthSummary)
+  const categories = useAppSelector(selectCategories)
+
+  useFocusEffect(
+    useCallback(() => {
+      if (establishment?.id) {
+        dispatch(fetchEntriesThunk({ establishmentId: establishment.id }))
+        dispatch(fetchCategoriesThunk(establishment.id))
+      }
+    }, [dispatch, establishment?.id])
+  )
+
+  const pending = useMemo(() => {
+    return entries
+      .filter((e) => e.status === 'pendente' && e.type === 'custo')
+      .sort((a, b) => a.entryDate.localeCompare(b.entryDate))
+      .slice(0, 3)
+  }, [entries])
+
+  const categoryById = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>()
+    categories.forEach((c) => map.set(c.id, { name: c.name, color: c.color }))
+    return map
+  }, [categories])
+
+  const monthLabel = format(new Date(), "MMMM 'de' yyyy", { locale: ptBR })
+  const isPositive = summary.balance >= 0
 
   return (
     <ScrollView
@@ -74,7 +115,7 @@ export default function HomeScreen() {
           Visão geral
         </Heading>
         <Text size="sm" color="mutedForeground" style={styles.heroSub}>
-          Acompanhe o saldo do seu estabelecimento em tempo real.
+          {establishment?.name ?? 'Acompanhe o saldo do seu estabelecimento'} · {monthLabel}
         </Text>
       </View>
 
@@ -83,31 +124,54 @@ export default function HomeScreen() {
           <Text size="xs" color="mutedForeground" weight="700">
             SALDO DO MÊS
           </Text>
-          <View style={[styles.badge, { backgroundColor: withAlpha(colors.primary, 0.12) }]}>
-            <Ionicons name="trending-up" size={14} color={colors.primary} />
-            <Text size="xs" weight="700" style={{ color: colors.primary }}>
-              Em dia
+          <View
+            style={[
+              styles.badge,
+              {
+                backgroundColor: withAlpha(
+                  isPositive ? colors.income : colors.expense,
+                  0.14
+                ),
+              },
+            ]}
+          >
+            <Ionicons
+              name={isPositive ? 'trending-up' : 'trending-down'}
+              size={14}
+              color={isPositive ? colors.income : colors.expense}
+            />
+            <Text
+              size="xs"
+              weight="700"
+              style={{ color: isPositive ? colors.income : colors.expense }}
+            >
+              {isPositive ? 'No azul' : 'No vermelho'}
             </Text>
           </View>
         </View>
-        <Heading size="4xl" weight="900" style={{ color: colors.primary }}>
-          {formatBRL(0)}
+        <Heading
+          size="4xl"
+          weight="900"
+          style={{ color: isPositive ? colors.primary : colors.expense }}
+        >
+          {formatBRL(summary.balance)}
         </Heading>
         <Text size="xs" color="mutedForeground">
           Receitas − Custos do mês corrente
+          {summary.pendingCount > 0 ? ` · ${summary.pendingCount} pendente(s)` : ''}
         </Text>
       </Card>
 
       <View style={styles.statsRow}>
         <StatCard
           title="Receitas"
-          value={formatBRL(0)}
+          value={formatBRL(summary.income)}
           icon="arrow-down-circle"
           tone="income"
         />
         <StatCard
           title="Custos"
-          value={formatBRL(0)}
+          value={formatBRL(summary.expense)}
           icon="arrow-up-circle"
           tone="expense"
         />
@@ -120,12 +184,46 @@ export default function HomeScreen() {
           </Heading>
           <Ionicons name="calendar-outline" size={18} color={colors.mutedForeground} />
         </View>
-        <View style={styles.emptyBox}>
-          <Ionicons name="receipt-outline" size={32} color={colors.mutedForeground} />
-          <Text size="sm" color="mutedForeground" style={styles.emptyText}>
-            Nenhum pagamento agendado. Adicione custos em Lançamentos para começar.
-          </Text>
-        </View>
+        {pending.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Ionicons name="receipt-outline" size={32} color={colors.mutedForeground} />
+            <Text size="sm" color="mutedForeground" style={styles.emptyText}>
+              Nenhum pagamento pendente. Adicione custos em Lançamentos.
+            </Text>
+          </View>
+        ) : (
+          pending.map((entry) => {
+            const cat = entry.categoryId ? categoryById.get(entry.categoryId) : null
+            return (
+              <View key={entry.id} style={styles.pendingRow}>
+                <View
+                  style={[
+                    styles.pendingDot,
+                    { backgroundColor: cat?.color ?? colors.expense },
+                  ]}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text size="sm" weight="700" numberOfLines={1}>
+                    {entry.description}
+                  </Text>
+                  <Text size="xs" color="mutedForeground">
+                    {cat?.name ?? 'Sem categoria'} ·{' '}
+                    {(() => {
+                      try {
+                        return format(parseISO(entry.entryDate), 'dd/MM', { locale: ptBR })
+                      } catch {
+                        return entry.entryDate
+                      }
+                    })()}
+                  </Text>
+                </View>
+                <Heading size="sm" weight="800" style={{ color: colors.expense }}>
+                  −{formatBRL(entry.amount)}
+                </Heading>
+              </View>
+            )
+          })
+        )}
       </Card>
 
       <Card style={styles.sectionCard}>
@@ -135,14 +233,49 @@ export default function HomeScreen() {
           </Heading>
           <Ionicons name="pie-chart-outline" size={18} color={colors.mutedForeground} />
         </View>
-        <View style={styles.emptyBox}>
-          <Ionicons name="bar-chart-outline" size={32} color={colors.mutedForeground} />
-          <Text size="sm" color="mutedForeground" style={styles.emptyText}>
-            Os relatórios aparecerão aqui conforme você registrar entradas e saídas.
-          </Text>
+        <View style={styles.quickRow}>
+          <QuickAction
+            icon="add-circle-outline"
+            label="Novo lançamento"
+            onPress={() => navigation.navigate('EntryForm')}
+          />
+          <QuickAction
+            icon="pricetags-outline"
+            label="Categorias"
+            onPress={() => navigation.navigate('Categories')}
+          />
+          <QuickAction
+            icon="storefront-outline"
+            label="Estabelecimento"
+            onPress={() => navigation.navigate('Establishment')}
+          />
         </View>
       </Card>
     </ScrollView>
+  )
+}
+
+function QuickAction({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: any
+  label: string
+  onPress: () => void
+}) {
+  const { colors, withAlpha } = useTheme()
+  return (
+    <Pressable onPress={onPress} style={{ flex: 1 }}>
+      <Card style={styles.quickCard}>
+        <View style={[styles.quickIcon, { backgroundColor: withAlpha(colors.primary, 0.12) }]}>
+          <Ionicons name={icon} size={20} color={colors.primary} />
+        </View>
+        <Text size="xs" weight="700" style={styles.quickLabel} numberOfLines={2}>
+          {label}
+        </Text>
+      </Card>
+    </Pressable>
   )
 }
 
@@ -166,7 +299,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   heroSub: {
-    marginTop: 2,
+    marginTop: 4,
   },
   balanceCard: {
     gap: 8,
@@ -221,5 +354,36 @@ const styles = StyleSheet.create({
   emptyText: {
     textAlign: 'center',
     lineHeight: 20,
+  },
+  pendingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  pendingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  quickCard: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  quickIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickLabel: {
+    textAlign: 'center',
   },
 })

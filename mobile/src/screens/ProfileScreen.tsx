@@ -1,5 +1,5 @@
 import React from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -10,6 +10,7 @@ import { Heading, Text } from '../components/ui/Typography'
 import { useTheme } from '../hooks/useTheme'
 import { useAppDispatch, useAppSelector } from '../store'
 import { logoutThunk, selectUser } from '../store/slices/authSlice'
+import { selectActiveEstablishment } from '../store/slices/establishmentsSlice'
 import { showToast } from '../store/slices/uiSlice'
 import { globalLayout } from '../theme/globalStyles'
 
@@ -18,6 +19,7 @@ export default function ProfileScreen() {
   const dispatch = useAppDispatch()
   const { colors, withAlpha } = useTheme()
   const user = useAppSelector(selectUser)
+  const establishment = useAppSelector(selectActiveEstablishment)
   const [showLogout, setShowLogout] = React.useState(false)
 
   const initials = (user?.name ?? 'C')
@@ -64,18 +66,38 @@ export default function ProfileScreen() {
         <Heading size="lg" weight="800">
           Estabelecimento
         </Heading>
-        <View style={styles.placeholderRow}>
-          <Ionicons name="storefront-outline" size={22} color={colors.mutedForeground} />
+        <Pressable
+          style={styles.placeholderRow}
+          onPress={() => navigation.navigate('Establishment')}
+        >
+          <Ionicons name="storefront-outline" size={22} color={colors.primary} />
           <View style={{ flex: 1 }}>
             <Text size="sm" weight="600">
-              Cadastro do estabelecimento
+              {establishment?.name ?? 'Cadastrar estabelecimento'}
             </Text>
             <Text size="xs" color="mutedForeground">
-              Nome, tipo de negócio e dados fiscais — em breve.
+              {establishment
+                ? 'Nome, tipo de negócio e seleção de ativo'
+                : 'Criar seu primeiro negócio'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
-        </View>
+        </Pressable>
+        <Pressable
+          style={styles.placeholderRow}
+          onPress={() => navigation.navigate('Categories')}
+        >
+          <Ionicons name="pricetags-outline" size={22} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text size="sm" weight="600">
+              Categorias
+            </Text>
+            <Text size="xs" color="mutedForeground">
+              Custos e receitas do negócio
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+        </Pressable>
       </Card>
 
       <Card style={styles.section}>

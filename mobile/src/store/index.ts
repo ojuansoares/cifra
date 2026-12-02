@@ -3,11 +3,17 @@ import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux'
 
 import authReducer from './slices/authSlice'
 import uiReducer from './slices/uiSlice'
+import establishmentsReducer from './slices/establishmentsSlice'
+import categoriesReducer from './slices/categoriesSlice'
+import entriesReducer from './slices/entriesSlice'
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
     ui: uiReducer,
+    establishments: establishmentsReducer,
+    categories: categoriesReducer,
+    entries: entriesReducer,
   },
 })
 

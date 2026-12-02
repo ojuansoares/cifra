@@ -22,12 +22,13 @@ import { store, useAppDispatch, useAppSelector } from './src/store'
 import {
   hydrateAuthThunk,
   selectAuthHydrated,
+  selectUser,
 } from './src/store/slices/authSlice'
+import { bootstrapEstablishmentsThunk } from './src/store/slices/establishmentsSlice'
 import { selectIsDark, systemThemeChanged, setOnline } from './src/store/slices/uiSlice'
 import RootNavigator from './src/navigation/RootNavigator'
 import { tokens } from './src/theme'
 import { AppToast } from './src/components/ui/AppToast'
-import { AppLoadingOverlay } from './src/components/ui/AppLoadingOverlay'
 import { ErrorBoundary } from './src/components/ui/ErrorBoundary'
 
 LogBox.ignoreLogs(['InteractionManager has been deprecated'])
@@ -35,6 +36,7 @@ LogBox.ignoreLogs(['InteractionManager has been deprecated'])
 function AppContent() {
   const dispatch = useAppDispatch()
   const hydrated = useAppSelector(selectAuthHydrated)
+  const user = useAppSelector(selectUser)
   const isDark = useAppSelector(selectIsDark)
   const [showLaunchSplash, setShowLaunchSplash] = React.useState(true)
   const [nunitoLoaded] = useNunitoFonts({
@@ -48,6 +50,12 @@ function AppContent() {
   useEffect(() => {
     dispatch(hydrateAuthThunk())
   }, [dispatch])
+
+  useEffect(() => {
+    if (hydrated && user?.id) {
+      dispatch(bootstrapEstablishmentsThunk(user.id))
+    }
+  }, [dispatch, hydrated, user?.id])
 
   useEffect(() => {
     const sub = Appearance.addChangeListener(({ colorScheme }) => {
@@ -85,7 +93,6 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <RootNavigator />
       <AppToast />
-      <AppLoadingOverlay visible={false} />
     </>
   )
 }
