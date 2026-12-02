@@ -31,7 +31,7 @@ import {
   fetchCategoriesThunk,
 } from '../store/slices/categoriesSlice'
 import { showToast } from '../store/slices/uiSlice'
-import { EntryStatus, EntryType, PaymentMethod } from '../repositories/entriesRepo'
+import { EntryStatus, EntryRecurrence, EntryType, PaymentMethod } from '../repositories/entriesRepo'
 import { entriesRepo } from '../repositories/entriesRepo'
 import { globalLayout } from '../theme/globalStyles'
 import { AppStackParamList } from '../navigation/types'
@@ -46,6 +46,13 @@ const TYPE_OPTIONS: Array<{ value: EntryType; label: string; icon: string }> = [
 const STATUS_OPTIONS: Array<{ value: EntryStatus; label: string }> = [
   { value: 'pago', label: 'Pago' },
   { value: 'pendente', label: 'Pendente' },
+]
+
+const RECURRENCE_OPTIONS: Array<{ value: EntryRecurrence; label: string }> = [
+  { value: 'unica', label: 'Única' },
+  { value: 'mensal', label: 'Mensal' },
+  { value: 'semanal', label: 'Semanal' },
+  { value: 'diaria', label: 'Diária' },
 ]
 
 const PAYMENT_OPTIONS: Array<{ value: PaymentMethod; label: string }> = [
@@ -95,6 +102,7 @@ export default function EntryFormScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [entryDate, setEntryDate] = useState<Date>(new Date())
   const [status, setStatus] = useState<EntryStatus>('pago')
+  const [recurrence, setRecurrence] = useState<EntryRecurrence>('unica')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
   const [notes, setNotes] = useState('')
   const [showDatePicker, setShowDatePicker] = useState(false)
@@ -125,6 +133,7 @@ export default function EntryFormScreen() {
       setCategoryId(existing.categoryId)
       setEntryDate(parseISO(existing.entryDate))
       setStatus(existing.status)
+      setRecurrence(existing.recurrence)
       setPaymentMethod(existing.paymentMethod ?? null)
       setNotes(existing.notes ?? '')
     })()
@@ -175,6 +184,7 @@ export default function EntryFormScreen() {
               entryDate: toDayKey(entryDate),
               categoryId,
               status,
+              recurrence,
               paymentMethod,
               notes: notes.trim() || null,
             },
@@ -198,6 +208,7 @@ export default function EntryFormScreen() {
             entryDate: toDayKey(entryDate),
             categoryId,
             status,
+            recurrence,
             paymentMethod,
             notes: notes.trim() || null,
           })
@@ -395,6 +406,44 @@ export default function EntryFormScreen() {
                 style={styles.dateOk}
               />
             )}
+          </View>
+
+          {/* Recorrência */}
+          <View style={styles.field}>
+            <Text size="xs" weight="700" color="mutedForeground" style={styles.fieldLabel}>
+              Recorrência
+            </Text>
+            <View style={styles.chipRow}>
+              {RECURRENCE_OPTIONS.map((opt) => {
+                const active = recurrence === opt.value
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setRecurrence(opt.value)}
+                    style={[
+                      styles.smallChip,
+                      {
+                        backgroundColor: active ? withAlpha(colors.primary, 0.15) : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      size="xs"
+                      weight="700"
+                      style={{ color: active ? colors.primary : colors.mutedForeground }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+            {recurrence !== 'unica' ? (
+              <Text size="xs" color="mutedForeground" style={{ marginLeft: 4 }}>
+                Ocorrências serão geradas automaticamente a cada {recurrence === 'mensal' ? 'mês' : recurrence === 'semanal' ? 'semana' : 'dia'}.
+              </Text>
+            ) : null}
           </View>
 
           {/* Status */}

@@ -27,9 +27,9 @@ Herda a arquitetura e o estilo de código do **PetLink** (mesmo padrão de pasta
 
 | Área | Funcionalidades |
 |---|---|
-| **Auth** | Registro, login e sessão **offline** (SecureStore) — pronta para trocar por API/Supabase |
+| **Auth** | Registro, login e sessão **offline** (SecureStore) + **Face ID / Touch ID** (biometria) |
 | **Home** | Saldo do mês, receitas, custos e próximos pagamentos (reais) |
-| **Lançamentos** | CRUD completo offline: criar, editar, excluir, filtros Todos/Custos/Receitas |
+| **Lançamentos** | CRUD completo offline: criar, editar, excluir, filtros, **recorrência** mensal/semanal/diária |
 | **Categorias** | Seed de 8 categorias padrão + CRUD (custo/receita) |
 | **Estabelecimento** | Multi-negócio: criar, editar, ativar |
 | **Relatórios** | Margem, custo fixo, ponto de equilíbrio, evolução de 6 meses (reais) |
@@ -100,9 +100,10 @@ budgets            → metas/orçamentos por categoria
 - **Redux Toolkit** — auth e UI global
 - **React Navigation** — AuthStack + bottom tabs + stack
 - **expo-secure-store** — sessão e contas offline
+- **expo-local-authentication** — Face ID / Touch ID
 - **expo-blur / expo-linear-gradient** — visual glass iOS
 - **Nunito** — tipografia
-- **Jest** — testes (tema + auth local)
+- **Jest** — testes (tema + auth local + biometria)
 
 ### Backend
 - **Node.js + Express** — API REST (BFF)
@@ -120,23 +121,27 @@ budgets            → metas/orçamentos por categoria
 - [x] Tema Emerald Finance (light/dark + tokens income/expense)
 - [x] UI kit herdado do PetLink (Button, Card, Input, Typography, Toast, ConfirmModal...)
 - [x] Auth offline: registro, login, hidratação de sessão (SecureStore)
+- [x] **Biometria:** Face ID / Touch ID (`expo-local-authentication`) + `NSFaceIDUsageDescription`
 - [x] Auth server: JWT real + `dotenv` + `/auth/me` protegido
 - [x] Telas: AuthWelcome, Login, Register, ForgotPassword
 - [x] Tabs glass: Home, Lançamentos, Relatórios, Perfil
 - [x] **CRUD offline** de Lançamentos, Categorias (seed 8) e Estabelecimentos (multi)
 - [x] **Home com saldo/receitas/custos reais** do mês
 - [x] **Relatórios reais**: margem, custo fixo, ponto de equilíbrio, evolução 6 meses
+- [x] **Recorrências** mensal/semanal/diária (geração automática offline + server)
+- [x] **Face ID / Touch ID** — login com biometria, soft-lock no logout, toggle no Perfil
 - [x] Migration SQL `001_cifra_core.sql` (pronta p/ Supabase)
 - [x] Server CRs estruturados (`/establishments`, `/categories`, `/entries`) em memória
 - [x] `.env.example` mobile e server
 - [x] CI GitHub Actions (tsc + test)
-- [x] Testes: 15 mobile + 18 server passando
+- [x] Testes: 23 mobile + 20 server passando
 
 ### ⏳ Próximo
 - [ ] Vincular Supabase (envs + rodar migration + trocar repos por API)
-- [ ] Recorrências mensais automáticas
+- [ ] Notificações de vencimento
+- [ ] Export CSV/PDF
 - [ ] Gráficos avançados (svg/victory)
-- [ ] Build EAS iOS
+- [ ] Build EAS iOS (necessário para testar Face ID em device)
 
 ---
 

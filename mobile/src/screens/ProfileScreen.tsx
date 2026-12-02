@@ -1,6 +1,6 @@
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Button } from '../components/ui/Button'
@@ -11,6 +11,13 @@ import { useTheme } from '../hooks/useTheme'
 import { useAppDispatch, useAppSelector } from '../store'
 import { logoutThunk, selectUser } from '../store/slices/authSlice'
 import { selectActiveEstablishment } from '../store/slices/establishmentsSlice'
+import {
+  authenticateBiometric,
+  canOfferBiometricLogin,
+  getBiometricLabel,
+  isBiometricEnabled,
+  setBiometricEnabled,
+} from '../services/BiometricService'
 import { showToast } from '../store/slices/uiSlice'
 import { globalLayout } from '../theme/globalStyles'
 
@@ -21,6 +28,30 @@ export default function ProfileScreen() {
   const user = useAppSelector(selectUser)
   const establishment = useAppSelector(selectActiveEstablishment)
   const [showLogout, setShowLogout] = React.useState(false)
+  const [biometricAvailable, setBiometricAvailable] = React.useState(false)
+  const [biometricEnabled, setBiometricEnabledState] = React.useState(false)
+  const [biometricLabel, setBiometricLabel] = React.useState('Face ID')
+
+  useFocusEffect(
+    React.useCallback(() => {
+      let mounted = true
+      const loadState = async () => {
+        const [available, enabled, label] = await Promise.all([
+          canOfferBiometricLogin(),
+          isBiometricEnabled(),
+          getBiometricLabel(),
+        ])
+        if (!mounted) return
+        setBiometricAvailable(available)
+        setBiometricEnabledState(enabled)
+        setBiometricLabel(label)
+      }
+      loadState()
+      return () => {
+        mounted = false
+      }
+    }, [])
+  )
 
   const initials = (user?.name ?? 'C')
     .split(' ')
@@ -32,7 +63,43 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     setShowLogout(false)
     await dispatch(logoutThunk())
-    dispatch(showToast({ type: 'success', title: 'Até mais', message: 'Sessão encerrada.' }))
+    const locked = biometricEnabled
+    dispatch(
+      showToast({
+        type: 'success',
+        title: 'Até mais',
+        message: locked
+          ? `Sessão bloqueada. Use ${biometricLabel} na próxima vez.`
+          : 'Sessão encerrada.',
+      })
+    )
+  }
+
+  const handleBiometricToggle = async (next: boolean) => {
+    if (!biometricAvailable) return
+    if (next) {
+      const ok = await authenticateBiometric(`Ativar ${biometricLabel}`)
+      if (!ok) return
+      await setBiometricEnabled(true)
+      setBiometricEnabledState(true)
+      dispatch(
+        showToast({
+          type: 'success',
+          title: `${biometricLabel} ativado`,
+          message: 'Use para entrar mais rápido no app.',
+        })
+      )
+    } else {
+      await setBiometricEnabled(false)
+      setBiometricEnabledState(false)
+      dispatch(
+        showToast({
+          type: 'success',
+          title: `${biometricLabel} desativado`,
+          message: 'Entrará com email e senha.',
+        })
+      )
+    }
   }
 
   return (
@@ -130,6 +197,38 @@ export default function ProfileScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
         </View>
+
+        {biometricAvailable ? (
+          <View style={styles.placeholderRow}>
+            <Ionicons name="finger-print-outline" size={22} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text size="sm" weight="600">
+                Entrar com {biometricLabel}
+              </Text>
+              <Text size="xs" color="mutedForeground">
+                Desbloqueie as finanças com o rosto ou digital
+              </Text>
+            </View>
+            <Switch
+              value={biometricEnabled}
+              onValueChange={handleBiometricToggle}
+              trackColor={{ false: colors.border, true: withAlpha(colors.primary, 0.45) }}
+              thumbColor={biometricEnabled ? colors.primary : colors.mutedForeground}
+            />
+          </View>
+        ) : (
+          <View style={styles.placeholderRow}>
+            <Ionicons name="finger-print-outline" size={22} color={colors.mutedForeground} />
+            <View style={{ flex: 1 }}>
+              <Text size="sm" weight="600">
+                Biometria
+              </Text>
+              <Text size="xs" color="mutedForeground">
+                Indisponível neste dispositivo
+              </Text>
+            </View>
+          </View>
+        )}
 
         <Button
           label="Abrir configurações"

@@ -139,4 +139,49 @@ describe('CRs: establishments, categories, entries', () => {
     const res = await request(app).get('/establishments')
     expect(res.status).toBe(401)
   })
+
+  it('recorrência mensal materializa o mês atual', async () => {
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, '0')
+    // raiz no mês anterior (dia 15)
+    const prev = new Date(y, now.getMonth() - 1, 15)
+    const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-15`
+
+    const createRes = await request(app)
+      .post('/entries')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        establishment_id: establishmentId,
+        type: 'custo',
+        description: 'Internet recorrente',
+        amount: 120,
+        entry_date: prevKey,
+        category_id: categoryId,
+        recurrence: 'mensal',
+        status: 'pago',
+      })
+    expect(createRes.status).toBe(201)
+    expect(createRes.body.item.recurrence_id).toBe(createRes.body.item.id)
+
+    const list = await request(app)
+      .get(`/entries?establishment_id=${establishmentId}&month=${y}-${m}`)
+      .set('Authorization', `Bearer ${token}`)
+
+    expect(list.status).toBe(200)
+    const gens = list.body.items.filter(
+      (e: any) => e.description === 'Internet recorrente'
+    )
+    expect(gens.length).toBeGreaterThanOrEqual(1)
+    expect(gens.some((e: any) => e.is_generated === true)).toBe(true)
+
+    // idempotente
+    const list2 = await request(app)
+      .get(`/entries?establishment_id=${establishmentId}&month=${y}-${m}`)
+      .set('Authorization', `Bearer ${token}`)
+    const gens2 = list2.body.items.filter(
+      (e: any) => e.description === 'Internet recorrente'
+    )
+    expect(gens2.length).toBe(gens.length)
+  })
 })

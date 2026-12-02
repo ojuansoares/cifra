@@ -84,6 +84,8 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 | **6** | Verificação (tsc + testes) | ✅ Concluída |
 | **7** | Offline-first: migration SQL + repositories AsyncStorage + CRs (estabelecimento, categorias, lançamentos) + Home com saldo real + bugfixes auth server | ✅ Concluída |
 | **7b** | Relatórios reais (margem, custo fixo, ponto de equilíbrio, evolução 6 meses) + estrutura CRs no server (memória) | ✅ Concluída |
+| **7c** | Recorrências — materialização automática (mensal/semanal/diária) offline + server | ✅ Concluída |
+| **7d** | Biometria iOS — Face ID/Touch ID no login (expo-local-authentication) + lock de sessão + toggle no Perfil | ✅ Concluída |
 | **8** | Vincular Supabase (rodar migration, trocar repos por API) | ⬜ Pendente |
 | **9** | Server CRs ligados ao Postgres | ⬜ Pendente |
 
@@ -188,15 +190,15 @@ CORS_ORIGIN=*
 ## 7. Próximos passos (backlog ordenado)
 
 1. **Vincular Supabase** — criar projeto, preencher envs, trocar thunks locais por API.
-2. **CRUD de Lançamentos** — criar/editar/excluir custos e receitas (offline + sync).
-3. **Categorias padrão** — Aluguel, Folha, Energia, Insumos, Vendas, Serviços…
-4. **Recorrências** — gerar lançamentos mensais automaticamente.
-5. **Relatórios reais** — gráficos com `react-native-svg` ou `victory-native`.
+2. ~~**CRUD de Lançamentos**~~ ✅ (fase 7)
+3. ~~**Categorias padrão**~~ ✅ (fase 7)
+4. ~~**Recorrências**~~ ✅ (fase 7c) — materialização automática no fetch/list.
+5. ~~**Relatórios reais**~~ ✅ (fase 7b) — métricas reais; gráficos avançados (svg) ainda no futuro.
 6. **Notificações** — vencimento de contas a pagar.
-7. **Multi-estabelecimento** — suporte a mais de um negócio.
+7. ~~**Multi-estabelecimento**~~ ✅ (fase 7)
 8. **Export CSV/PDF** — fechamento do mês.
-9. **Build EAS** — `eas build --platform ios`.
-10. **Biometria** — Face ID / Touch ID no login (expo-local-authentication).
+9. **Build EAS** — `eas build --platform ios` (Face ID precisa de **dev build**, não Expo Go).
+10. ~~**Biometria**~~ ✅ (fase 7d) — Face ID/Touch ID com `expo-local-authentication`.
 
 ---
 
@@ -230,6 +232,8 @@ npm run typecheck
 | 2026-12-01 | Login offline primeiro (SecureStore), API depois |
 | 2026-12-01 | Tema Emerald Finance; visual glass iOS (BlurView) |
 | 2026-12-01 | Estilo de código herdado do PetLink (makeStyles, tokens, UI kit) |
+| 2026-12-02 | Recorrência materializada no fetch/list (offline + memória server) — sem job/cron por ora |
+| 2026-12-02 | Biometria iOS via expo-local-authentication (mesmo padrão PetLink); labels dinâmicos Face ID/Touch ID; logout com biometria = soft-lock da sessão |
 
 ---
 

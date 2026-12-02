@@ -6,6 +6,12 @@ import {
   localLogout,
   localRegister,
 } from '../../utils/localAuth'
+import {
+  disableBiometricCompletely,
+  isBiometricEnabled,
+  isBiometricSessionLocked,
+  setBiometricSessionLocked,
+} from '../../services/BiometricService'
 
 // ─── Types ───────────────────────────────────────────────────
 export interface AuthUser {
@@ -64,10 +70,28 @@ export const loginThunk = createAsyncThunk(
 )
 
 export const logoutThunk = createAsyncThunk('auth/logout', async () => {
-  await localLogout()
+  const biometricEnabled = await isBiometricEnabled()
+
+  if (biometricEnabled) {
+    // soft-lock: mantém a sessão no SecureStore e bloqueia o hydrate
+    await setBiometricSessionLocked(true)
+    return
+  }
+
+  try {
+    await localLogout()
+  } finally {
+    await setBiometricSessionLocked(false)
+  }
 })
 
 export const hydrateAuthThunk = createAsyncThunk('auth/hydrate', async () => {
+  const locked = await isBiometricSessionLocked()
+  if (locked) {
+    // força a tela de Login com botão Face ID
+    return null
+  }
+
   const session = await localHydrate()
   if (!session) return null
   return {
@@ -75,6 +99,37 @@ export const hydrateAuthThunk = createAsyncThunk('auth/hydrate', async () => {
     user: session.user,
   }
 })
+
+/**
+ * Desbloqueia a sessão local após Face ID/Touch ID com sucesso.
+ * Usado no Login quando a sessão está lockada.
+ */
+export const unlockWithBiometricThunk = createAsyncThunk(
+  'auth/unlockBiometric',
+  async (_, { rejectWithValue }) => {
+    try {
+      const locked = await isBiometricSessionLocked()
+      if (!locked) {
+        // já destravado — só reidrata
+        const session = await localHydrate()
+        if (!session) return null
+        return { accessToken: session.accessToken, user: session.user }
+      }
+
+      const session = await localHydrate()
+      if (!session) {
+        return rejectWithValue(
+          'Sessão não encontrada. Entre com email e senha para ativar o Face ID.'
+        )
+      }
+
+      await setBiometricSessionLocked(false)
+      return { accessToken: session.accessToken, user: session.user }
+    } catch (err: any) {
+      return rejectWithValue(err?.message ?? 'Não foi possível desbloquear')
+    }
+  }
+)
 
 // ─── Slice ───────────────────────────────────────────────────
 const initialState: AuthState = {
@@ -99,6 +154,7 @@ const authSlice = createSlice({
       state.accessToken = null
       state.error = null
       void clearSession()
+      void disableBiometricCompletely()
     },
   },
   extraReducers: (builder) => {
@@ -113,6 +169,7 @@ const authSlice = createSlice({
         s.loadingContext = null
         s.accessToken = a.payload.accessToken
         s.user = toAuthUser(a.payload.user)
+        void setBiometricSessionLocked(false)
       })
       .addCase(registerThunk.rejected, (s, a) => {
         s.isLoading = false
@@ -131,6 +188,8 @@ const authSlice = createSlice({
         s.loadingContext = null
         s.accessToken = a.payload.accessToken
         s.user = toAuthUser(a.payload.user)
+        // login com senha sempre destrava o soft-lock do Face ID
+        void setBiometricSessionLocked(false)
       })
       .addCase(loginThunk.rejected, (s, a) => {
         s.isLoading = false
@@ -172,6 +231,28 @@ const authSlice = createSlice({
         s.isLoading = false
         s.loadingContext = null
         s.hydrated = true
+      })
+
+    builder
+      .addCase(unlockWithBiometricThunk.pending, (s) => {
+        s.isLoading = true
+        s.loadingContext = 'login'
+        s.error = null
+      })
+      .addCase(unlockWithBiometricThunk.fulfilled, (s, a) => {
+        s.isLoading = false
+        s.loadingContext = null
+        s.hydrated = true
+        if (a.payload) {
+          s.accessToken = a.payload.accessToken
+          s.user = toAuthUser(a.payload.user)
+        }
+      })
+      .addCase(unlockWithBiometricThunk.rejected, (s, a) => {
+        s.isLoading = false
+        s.loadingContext = null
+        s.hydrated = true
+        s.error = a.payload as string
       })
   },
 })

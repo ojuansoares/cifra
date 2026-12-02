@@ -315,6 +315,9 @@ function EntryRow({
         <Text size="xs" color="mutedForeground" numberOfLines={1}>
           {cat?.name ?? 'Sem categoria'} · {formatDate(entry.entryDate)}
           {entry.status === 'pendente' ? ' · pendente' : ''}
+          {entry.recurrence && entry.recurrence !== 'unica'
+            ? ` · ${entry.recurrence === 'mensal' ? 'mensal' : entry.recurrence === 'semanal' ? 'semanal' : 'diária'}`
+            : ''}
         </Text>
       </View>
       <Heading size="sm" weight="800" style={{ color: amountColor }}>

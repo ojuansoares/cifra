@@ -16,7 +16,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.cifra.app",
       "infoPlist": {
-        "UIViewControllerBasedStatusBarAppearance": false
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "NSFaceIDUsageDescription": "O CIFRA usa Face ID para desbloquear o acesso às finanças do seu estabelecimento com segurança."
       }
     },
     "web": {
@@ -26,6 +27,12 @@
       "expo-dev-client",
       "expo-secure-store",
       "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O CIFRA usa Face ID para desbloquear o acesso às finanças do seu estabelecimento com segurança."
+        }
+      ],
       [
         "expo-linear-gradient",
         {}

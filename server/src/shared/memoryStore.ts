@@ -49,6 +49,8 @@ export interface Entry {
     | 'outro'
     | null
   notes?: string | null
+  recurrence_id?: string | null
+  is_generated?: boolean
   created_by: string | null
   created_at: string
   updated_at: string
@@ -279,9 +281,14 @@ export const entriesRepo = {
       status: data.status ?? 'pago',
       payment_method: data.payment_method ?? null,
       notes: data.notes ?? null,
+      recurrence_id: null,
+      is_generated: false,
       created_by: createdBy,
       created_at: ts,
       updated_at: ts,
+    }
+    if (entry.recurrence !== 'unica') {
+      entry.recurrence_id = entry.id
     }
     entries.set(entry.id, entry)
     return entry
@@ -326,6 +333,105 @@ export const entriesRepo = {
   remove(id: string): void {
     entries.delete(id)
   },
+
+  /** Materializa ocorrências de séries recorrentes (idempotente). */
+  generateRecurring(establishmentId: string): number {
+    const all = [...entries.values()].filter((e) => e.establishment_id === establishmentId)
+
+    const seriesMap = new Map<string, Entry[]>()
+    for (const e of all) {
+      if (e.recurrence === 'unica') continue
+      const seriesId = e.recurrence_id ?? e.id
+      const list = seriesMap.get(seriesId) ?? []
+      list.push(e)
+      seriesMap.set(seriesId, list)
+    }
+
+    const created: Entry[] = []
+    const now = new Date()
+    const todayKey = toDayKey(now)
+    const MAX_GENERATED = 120
+
+    for (const [seriesId, list] of seriesMap) {
+      const roots = list
+        .filter((e) => e.recurrence !== 'unica')
+        .sort((a, b) => a.entry_date.localeCompare(b.entry_date))
+      const root = roots[0]
+      if (!root) continue
+
+      const existingDays = new Set(list.map((e) => e.entry_date))
+      const start = new Date(`${root.entry_date}T12:00:00`)
+      const dayOfMonth = start.getDate()
+      const nextDates: string[] = []
+
+      if (root.recurrence === 'mensal') {
+        let y = start.getFullYear()
+        let m = start.getMonth()
+        const endY = now.getFullYear()
+        const endM = now.getMonth()
+        while (y < endY || (y === endY && m <= endM)) {
+          const last = new Date(y, m + 1, 0).getDate()
+          const d = new Date(y, m, Math.min(dayOfMonth, last))
+          const key = toDayKey(d)
+          if (key >= root.entry_date) nextDates.push(key)
+          m += 1
+          if (m > 11) {
+            m = 0
+            y += 1
+          }
+          if (nextDates.length >= MAX_GENERATED) break
+        }
+      } else if (root.recurrence === 'semanal' || root.recurrence === 'diaria') {
+        const step = root.recurrence === 'semanal' ? 7 : 1
+        const cursor = new Date(start)
+        let guard = 0
+        while (cursor <= now && guard < MAX_GENERATED) {
+          const key = toDayKey(cursor)
+          if (key >= root.entry_date) nextDates.push(key)
+          cursor.setDate(cursor.getDate() + step)
+          guard += 1
+        }
+      }
+
+      for (const dateKey of nextDates) {
+        if (existingDays.has(dateKey) || dateKey < root.entry_date) continue
+        const isFuture = dateKey > todayKey
+        const ts = nowIso()
+        const gen: Entry = {
+          id: makeId('ent'),
+          establishment_id: root.establishment_id,
+          category_id: root.category_id,
+          type: root.type,
+          description: root.description,
+          amount: root.amount,
+          entry_date: dateKey,
+          recurrence: root.recurrence,
+          status: isFuture ? 'pendente' : root.status === 'cancelado' ? 'pago' : root.status,
+          payment_method: root.payment_method,
+          notes: root.notes,
+          recurrence_id: seriesId,
+          is_generated: true,
+          created_by: root.created_by,
+          created_at: ts,
+          updated_at: ts,
+        }
+        created.push(gen)
+        existingDays.add(dateKey)
+      }
+    }
+
+    for (const gen of created) {
+      entries.set(gen.id, gen)
+    }
+    return created.length
+  },
+}
+
+function toDayKey(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 /** Test helper — limpa todos os stores. */

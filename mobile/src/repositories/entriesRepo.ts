@@ -25,6 +25,10 @@ export interface Entry {
   status: EntryStatus
   paymentMethod?: PaymentMethod | null
   notes?: string | null
+  /** Série de recorrência — id do lançamento raiz (ou do próprio). */
+  recurrenceId?: string | null
+  /** true quando gerado automaticamente pela recorrência. */
+  isGenerated?: boolean
   createdBy: string
   createdAt: string
   updatedAt: string
@@ -52,6 +56,28 @@ function toDayKey(iso: string): string {
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
 }
+
+function clampDay(year: number, month0: number, day: number): Date {
+  // month0: 0–11
+  const last = new Date(year, month0 + 1, 0).getDate()
+  return new Date(year, month0, Math.min(day, last))
+}
+
+function addDays(d: Date, days: number): Date {
+  const out = new Date(d)
+  out.setDate(out.getDate() + days)
+  return out
+}
+
+function toIsoDay(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** Máximo de instâncias geradas por série (evita loop infinito). */
+const MAX_GENERATED = 120
 
 export const entriesRepo = {
   async getAll(): Promise<Entry[]> {
@@ -125,9 +151,15 @@ export const entriesRepo = {
       status: data.status ?? 'pago',
       paymentMethod: data.paymentMethod ?? null,
       notes: data.notes ?? null,
+      recurrenceId: null,
+      isGenerated: false,
       createdBy: data.createdBy,
       createdAt: ts,
       updatedAt: ts,
+    }
+    // série de recorrência: raiz aponta para si mesma
+    if (entry.recurrence !== 'unica') {
+      entry.recurrenceId = entry.id
     }
     await writeJson(STORAGE_KEYS.entries, [...all, entry])
     return entry
@@ -178,5 +210,112 @@ export const entriesRepo = {
       STORAGE_KEYS.entries,
       all.filter((e) => e.id !== id)
     )
+  },
+
+  /**
+   * Materializa ocorrências futuras (e do mês corrente) de séries recorrentes.
+   * - mensal: do mês de início até o mês atual
+   * - semanal / diaria: da data de início até hoje (limitado)
+   * Idempotente: não duplica mês/dia já existente na série.
+   */
+  async generateRecurring(establishmentId: string): Promise<number> {
+    const all = await this.getAll()
+    const mine = all.filter((e) => e.establishmentId === establishmentId)
+
+    // agrupa por série
+    const seriesMap = new Map<string, Entry[]>()
+    for (const e of mine) {
+      if (e.recurrence === 'unica') continue
+      const seriesId = e.recurrenceId ?? e.id
+      const list = seriesMap.get(seriesId) ?? []
+      list.push(e)
+      seriesMap.set(seriesId, list)
+    }
+
+    const created: Entry[] = []
+    const now = new Date()
+    const todayKey = toIsoDay(now)
+
+    for (const [seriesId, list] of seriesMap) {
+      // raiz = entrada mais antiga da série ainda recorrente
+      const roots = list
+        .filter((e) => e.recurrence !== 'unica')
+        .sort((a, b) => a.entryDate.localeCompare(b.entryDate))
+      const root = roots[0]
+      if (!root) continue
+
+      const existingDays = new Set(list.map((e) => toDayKey(e.entryDate)))
+      const start = new Date(`${toDayKey(root.entryDate)}T12:00:00`)
+      const dayOfMonth = start.getDate()
+
+      const nextDates: string[] = []
+
+      if (root.recurrence === 'mensal') {
+        let y = start.getFullYear()
+        let m = start.getMonth()
+        const endY = now.getFullYear()
+        const endM = now.getMonth()
+        while (y < endY || (y === endY && m <= endM)) {
+          const d = clampDay(y, m, dayOfMonth)
+          const key = toIsoDay(d)
+          if (key >= toDayKey(root.entryDate)) {
+            nextDates.push(key)
+          }
+          m += 1
+          if (m > 11) {
+            m = 0
+            y += 1
+          }
+          if (nextDates.length >= MAX_GENERATED) break
+        }
+      } else if (root.recurrence === 'semanal' || root.recurrence === 'diaria') {
+        const step = root.recurrence === 'semanal' ? 7 : 1
+        let cursor = start
+        let guard = 0
+        while (cursor <= now && guard < MAX_GENERATED) {
+          const key = toIsoDay(cursor)
+          if (key >= toDayKey(root.entryDate)) {
+            nextDates.push(key)
+          }
+          cursor = addDays(cursor, step)
+          guard += 1
+        }
+      }
+
+      for (const dateKey of nextDates) {
+        if (existingDays.has(dateKey)) continue
+        // só gera a partir da raiz (não "reenche" o passado antes do início)
+        if (dateKey < toDayKey(root.entryDate)) continue
+
+        const isFuture = dateKey > todayKey
+        const ts = nowIso()
+        const gen: Entry = {
+          id: makeId('ent'),
+          establishmentId: root.establishmentId,
+          categoryId: root.categoryId,
+          type: root.type,
+          description: root.description,
+          amount: root.amount,
+          entryDate: dateKey,
+          recurrence: root.recurrence,
+          // ocorrências passadas/hoje nascem pagas; futuras ficam pendentes
+          status: isFuture ? 'pendente' : root.status === 'cancelado' ? 'pago' : root.status,
+          paymentMethod: root.paymentMethod,
+          notes: root.notes,
+          recurrenceId: seriesId,
+          isGenerated: true,
+          createdBy: root.createdBy,
+          createdAt: ts,
+          updatedAt: ts,
+        }
+        created.push(gen)
+        existingDays.add(dateKey)
+      }
+    }
+
+    if (created.length > 0) {
+      await writeJson(STORAGE_KEYS.entries, [...all, ...created])
+    }
+    return created.length
   },
 }

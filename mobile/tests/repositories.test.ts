@@ -144,4 +144,59 @@ describe('repositories offline (AsyncStorage)', () => {
     const all = await categoriesRepo.getAll()
     expect(all.find((c) => c.id === target.id)?.isActive).toBe(false)
   })
+
+  it('recorrência mensal materializa o mês atual sem duplicar', async () => {
+    const est = await establishmentsRepo.ensureDefault('user_1')
+    const cats = await categoriesRepo.seedDefaults(est.id)
+    const catCusto = cats.find((c) => c.type === 'custo')!
+
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, '0')
+    const startKey = `${y}-${m}-01`
+
+    const root = await entriesRepo.create({
+      establishmentId: est.id,
+      type: 'custo',
+      description: 'Aluguel recorrente',
+      amount: 2000,
+      entryDate: startKey,
+      categoryId: catCusto.id,
+      createdBy: 'user_1',
+      recurrence: 'mensal',
+    })
+    expect(root.recurrenceId).toBe(root.id)
+
+    const created1 = await entriesRepo.generateRecurring(est.id)
+    // raiz já ocupa o mês → 0 extras no mesmo mês
+    expect(created1).toBe(0)
+
+    // cria raiz em mês anterior para forçar 2 ocorrências (anterior + atual)
+    const prev = new Date(y, now.getMonth() - 1, 15)
+    const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-15`
+    await entriesRepo.create({
+      establishmentId: est.id,
+      type: 'custo',
+      description: 'Assinatura',
+      amount: 99,
+      entryDate: prevKey,
+      categoryId: catCusto.id,
+      createdBy: 'user_1',
+      recurrence: 'mensal',
+    })
+    const created2 = await entriesRepo.generateRecurring(est.id)
+    expect(created2).toBe(1)
+
+    // idempotente
+    const created3 = await entriesRepo.generateRecurring(est.id)
+    expect(created3).toBe(0)
+
+    const list = await entriesRepo.list({
+      establishmentId: est.id,
+      month: `${y}-${m}`,
+    })
+    const assinatura = list.filter((e) => e.description === 'Assinatura')
+    expect(assinatura.length).toBeGreaterThanOrEqual(1)
+    expect(assinatura.some((e) => e.isGenerated)).toBe(true)
+  })
 })

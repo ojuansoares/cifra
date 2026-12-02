@@ -71,6 +71,7 @@ export const entriesController = {
       }
       const { establishment_id, ...filters } = parsed.data
       establishmentsRepo.assertOwner(establishment_id, userId)
+      entriesRepo.generateRecurring(establishment_id)
       const items = entriesRepo.list(establishment_id, filters)
       res.json({ items })
     } catch (err) {
@@ -113,6 +114,9 @@ export const entriesController = {
         ...rest,
         category_id: category_id ?? null,
       })
+      if (item.recurrence !== 'unica') {
+        entriesRepo.generateRecurring(establishment_id)
+      }
       res.status(201).json({ item })
     } catch (err) {
       next(err)

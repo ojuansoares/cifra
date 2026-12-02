@@ -58,6 +58,10 @@ export const fetchEntriesThunk = createAsyncThunk(
         type: payload.type ?? state.entries.filters.type,
         month: payload.month !== undefined ? payload.month : state.entries.filters.month,
       }
+      // materializa recorrentes antes de listar
+      if (payload.establishmentId) {
+        await entriesRepo.generateRecurring(payload.establishmentId)
+      }
       const items = await loadFiltered(payload.establishmentId, filters)
       return { items, filters }
     } catch (err: any) {
@@ -86,6 +90,9 @@ export const createEntryThunk = createAsyncThunk(
   ) => {
     try {
       const entry = await entriesRepo.create(payload)
+      if (payload.establishmentId && entry.recurrence !== 'unica') {
+        await entriesRepo.generateRecurring(payload.establishmentId)
+      }
       const state = getState() as any
       const items = await loadFiltered(payload.establishmentId, state.entries.filters)
       return { items }
