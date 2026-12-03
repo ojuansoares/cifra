@@ -1,5 +1,6 @@
 import request from 'supertest'
 import app from '../src/app'
+import { isSupabaseConfigured } from '../src/config/env'
 import { resetMemoryStores } from '../src/shared/memoryStore'
 
 /**
@@ -63,11 +64,11 @@ describe('Maratona: multi-tenant + ownership + validações', () => {
   })
 
   describe('health + auth edge', () => {
-    it('GET /health ok e supabaseConfigured', async () => {
+    it('GET /health ok e supabaseConfigured coerente com o ambiente', async () => {
       const res = await request(app).get('/health')
       expect(res.status).toBe(200)
       expect(res.body.ok).toBe(true)
-      expect(res.body.supabaseConfigured).toBe(true)
+      expect(res.body.supabaseConfigured).toBe(isSupabaseConfigured)
     })
 
     it('register duplicado → 409', async () => {
