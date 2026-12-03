@@ -24,7 +24,7 @@ export const authController = {
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.auth) throw new AppError('Não autenticado', 401, 'UNAUTHORIZED')
-      const user = await authService.me(req.auth.userId)
+      const user = await authService.me(req.auth.userId, req.auth.email)
       res.json({ user })
     } catch (err) {
       next(err)

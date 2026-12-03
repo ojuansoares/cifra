@@ -1,11 +1,10 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
+import { loginApi, meApi, registerApi, AuthUserDto } from '../../api/auth.api'
 import {
-  clearSession,
-  localHydrate,
-  localLogin,
-  localLogout,
-  localRegister,
-} from '../../utils/localAuth'
+  clearAuthTokens,
+  readAuthTokens,
+  writeAuthTokens,
+} from '../../api/axios'
 import {
   disableBiometricCompletely,
   isBiometricEnabled,
@@ -29,13 +28,57 @@ interface AuthState {
   hydrated: boolean
 }
 
-const toAuthUser = (user: { id: string; email: string; name?: string }): AuthUser => ({
+const toAuthUser = (user: AuthUserDto): AuthUser => ({
   id: user.id,
   email: user.email,
   name: user.name ?? user.email.split('@')[0] ?? 'Usuario',
 })
 
-// ─── Thunks (offline local — trocar por API depois) ──────────
+type SessionPayload = {
+  accessToken: string
+  user: AuthUserDto
+}
+
+async function persistSession(data: {
+  accessToken: string | null
+  refreshToken?: string | null
+  user: AuthUserDto
+}): Promise<SessionPayload | null> {
+  if (!data.accessToken) return null
+  await writeAuthTokens({
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken ?? null,
+  })
+  // cache do usuário p/ hydrate rápido
+  try {
+    const SecureStore = await import('expo-secure-store')
+    await SecureStore.setItemAsync('cifra_cached_user', JSON.stringify(data.user))
+  } catch {
+    // ignore
+  }
+  return { accessToken: data.accessToken, user: data.user }
+}
+
+async function readCachedUser(): Promise<AuthUserDto | null> {
+  try {
+    const SecureStore = await import('expo-secure-store')
+    const raw = await SecureStore.getItemAsync('cifra_cached_user')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+async function clearCachedUser(): Promise<void> {
+  try {
+    const SecureStore = await import('expo-secure-store')
+    await SecureStore.deleteItemAsync('cifra_cached_user')
+  } catch {
+    // ignore
+  }
+}
+
+// ─── Thunks (API do BFF → Supabase Auth) ────────────────────
 export const registerThunk = createAsyncThunk(
   'auth/register',
   async (
@@ -43,11 +86,17 @@ export const registerThunk = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const session = await localRegister(payload.name, payload.email, payload.password)
-      return {
-        accessToken: session.accessToken,
-        user: session.user,
+      const data = await registerApi(payload)
+      if (data.needsEmailConfirmation || !data.accessToken) {
+        return rejectWithValue(
+          data.message ?? 'Confirme seu email para ativar a conta.'
+        )
       }
+      const session = await persistSession(data)
+      if (!session) {
+        return rejectWithValue(data.message ?? 'Cadastro criado. Faça login.')
+      }
+      return session
     } catch (err: any) {
       return rejectWithValue(err?.message ?? 'Erro ao cadastrar')
     }
@@ -58,11 +107,12 @@ export const loginThunk = createAsyncThunk(
   'auth/login',
   async (payload: { email: string; password: string }, { rejectWithValue }) => {
     try {
-      const session = await localLogin(payload.email, payload.password)
-      return {
-        accessToken: session.accessToken,
-        user: session.user,
+      const data = await loginApi(payload)
+      const session = await persistSession(data)
+      if (!session) {
+        return rejectWithValue('Resposta de login inválida')
       }
+      return session
     } catch (err: any) {
       return rejectWithValue(err?.message ?? 'Falha ao realizar login')
     }
@@ -73,13 +123,14 @@ export const logoutThunk = createAsyncThunk('auth/logout', async () => {
   const biometricEnabled = await isBiometricEnabled()
 
   if (biometricEnabled) {
-    // soft-lock: mantém a sessão no SecureStore e bloqueia o hydrate
+    // soft-lock: mantém tokens no SecureStore e bloqueia o hydrate
     await setBiometricSessionLocked(true)
     return
   }
 
   try {
-    await localLogout()
+    await clearAuthTokens()
+    await clearCachedUser()
   } finally {
     await setBiometricSessionLocked(false)
   }
@@ -88,43 +139,60 @@ export const logoutThunk = createAsyncThunk('auth/logout', async () => {
 export const hydrateAuthThunk = createAsyncThunk('auth/hydrate', async () => {
   const locked = await isBiometricSessionLocked()
   if (locked) {
-    // força a tela de Login com botão Face ID
     return null
   }
 
-  const session = await localHydrate()
-  if (!session) return null
-  return {
-    accessToken: session.accessToken,
-    user: session.user,
+  const tokens = await readAuthTokens()
+  if (!tokens?.accessToken) return null
+
+  // tenta validar/obter user na API; offline → cache local
+  try {
+    const user = await meApi()
+    try {
+      const SecureStore = await import('expo-secure-store')
+      await SecureStore.setItemAsync('cifra_cached_user', JSON.stringify(user))
+    } catch {
+      // ignore
+    }
+    return { accessToken: tokens.accessToken, user }
+  } catch {
+    const cached = await readCachedUser()
+    if (cached) {
+      return { accessToken: tokens.accessToken, user: cached }
+    }
+    return null
   }
 })
 
 /**
- * Desbloqueia a sessão local após Face ID/Touch ID com sucesso.
- * Usado no Login quando a sessão está lockada.
+ * Desbloqueia a sessão após Face ID/Touch ID com sucesso.
  */
 export const unlockWithBiometricThunk = createAsyncThunk(
   'auth/unlockBiometric',
   async (_, { rejectWithValue }) => {
     try {
       const locked = await isBiometricSessionLocked()
-      if (!locked) {
-        // já destravado — só reidrata
-        const session = await localHydrate()
-        if (!session) return null
-        return { accessToken: session.accessToken, user: session.user }
-      }
-
-      const session = await localHydrate()
-      if (!session) {
+      const tokens = await readAuthTokens()
+      if (!tokens?.accessToken) {
         return rejectWithValue(
           'Sessão não encontrada. Entre com email e senha para ativar o Face ID.'
         )
       }
 
-      await setBiometricSessionLocked(false)
-      return { accessToken: session.accessToken, user: session.user }
+      if (locked) {
+        await setBiometricSessionLocked(false)
+      }
+
+      try {
+        const user = await meApi()
+        return { accessToken: tokens.accessToken, user }
+      } catch {
+        const cached = await readCachedUser()
+        if (cached) {
+          return { accessToken: tokens.accessToken, user: cached }
+        }
+        return rejectWithValue('Não foi possível restaurar a sessão.')
+      }
     } catch (err: any) {
       return rejectWithValue(err?.message ?? 'Não foi possível desbloquear')
     }
@@ -153,7 +221,8 @@ const authSlice = createSlice({
       state.user = null
       state.accessToken = null
       state.error = null
-      void clearSession()
+      void clearAuthTokens()
+      void clearCachedUser()
       void disableBiometricCompletely()
     },
   },
@@ -188,7 +257,6 @@ const authSlice = createSlice({
         s.loadingContext = null
         s.accessToken = a.payload.accessToken
         s.user = toAuthUser(a.payload.user)
-        // login com senha sempre destrava o soft-lock do Face ID
         void setBiometricSessionLocked(false)
       })
       .addCase(loginThunk.rejected, (s, a) => {

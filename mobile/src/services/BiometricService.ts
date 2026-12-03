@@ -1,6 +1,9 @@
+import {
+  clearAuthTokens,
+  readAuthTokens,
+} from '../api/axios'
 import * as SecureStore from 'expo-secure-store'
 import * as LocalAuthentication from 'expo-local-authentication'
-import { readSession } from '../utils/localAuth'
 
 const BIOMETRIC_ENABLED_KEY = 'cifra_biometric_enabled'
 const BIOMETRIC_SESSION_LOCKED_KEY = 'cifra_biometric_session_locked'
@@ -95,15 +98,15 @@ export async function canUseBiometricLogin(): Promise<boolean> {
   return enabled && available
 }
 
-/** Hardware pronto (mostrar opção de ativar). */
+/** Hardware pronto (mostrar opção para ativar). */
 export async function canOfferBiometricLogin(): Promise<boolean> {
   return isBiometricAvailable()
 }
 
-/** Existe sessão local que o Face ID pode destravar. */
+/** Existe sessão (tokens) que o Face ID pode destravar. */
 export async function hasStoredAuthSession(): Promise<boolean> {
-  const session = await readSession()
-  return Boolean(session?.accessToken && session?.user?.id)
+  const tokens = await readAuthTokens()
+  return Boolean(tokens?.accessToken)
 }
 
 export async function setBiometricSessionLocked(locked: boolean): Promise<void> {
@@ -130,4 +133,5 @@ export async function isBiometricSessionLocked(): Promise<boolean> {
 export async function disableBiometricCompletely(): Promise<void> {
   await setBiometricEnabled(false)
   await setBiometricSessionLocked(false)
+  await clearAuthTokens()
 }

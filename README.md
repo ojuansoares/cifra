@@ -45,7 +45,7 @@ cifra/
 ├── CIFRA-PLAN.md      # Plano vivo do produto (status, entidades, backlog)
 ├── mobile/            # React Native (Expo) — iOS
 │   └── src/
-│       ├── api/           # Axios (preparado p/ API)
+│       ├── api/           # axios + auth/estabs/categorias/lançamentos (BFF)
 │       ├── components/ui/ # Button, Card, Input, Typography, AppToast...
 │       ├── data/          # repositories offline (futuro sync)
 │       ├── hooks/         # useTheme
@@ -54,14 +54,14 @@ cifra/
 │       ├── store/         # Redux Toolkit (auth, ui)
 │       │   └── slices/
 │       ├── theme/         # Tokens Emerald Finance (light/dark)
-│       └── utils/         # localAuth, authStorage (SecureStore)
+│       └── utils/         # localAuth (legado/testes), storage helpers
 │
 └── server/            # Node.js + Express (API)
     └── src/
-        ├── config/        # env (Zod), supabase (preparado)
-        ├── middlewares/   # auth JWT
-        ├── modules/auth/  # routes → controller → service
-        ├── shared/        # AppError
+        ├── config/        # env (Zod), supabase client
+        ├── middlewares/   # auth JWT (local + Supabase)
+        ├── modules/auth/  # routes → controller → service (Supabase Auth)
+        ├── shared/        # AppError, memoryStore
         ├── app.ts
         └── server.ts
 ```
@@ -69,15 +69,16 @@ cifra/
 **Fluxo de dados (atual → futuro):**
 
 ```
-Agora:   App (Redux) → localAuth (SecureStore) → offline-first
-Depois:  App (Redux) → Axios (JWT) → Node.js BFF → Supabase (PostgreSQL + Auth)
+Auth:    App (Redux) → Axios (JWT) → Node.js BFF → Supabase Auth → SecureStore
+Dados:   App → Repositories → API BFF (online) | AsyncStorage (offline)
+Fase 9:  Server CRs → Postgres (hoje memoryStore)
 ```
 
 ---
 
 ## Banco de dados (Supabase vinculado)
 
-**PostgreSQL no Supabase** já está ativo — migration `001_cifra_core.sql` aplicada (2026-12-03):
+**PostgreSQL no Supabase** já está ativo — migrations `001_cifra_core.sql` ✅ (2026-12-03) · `002_entries_recurrence.sql` ⏳ (executar no SQL Editor):
 
 ```
 estabelecimentos   → dados do negócio (nome, tipo, moeda) + RLS owner

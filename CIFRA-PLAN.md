@@ -86,7 +86,7 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 | **7b** | Relatórios reais (margem, custo fixo, ponto de equilíbrio, evolução 6 meses) + estrutura CRs no server (memória) | ✅ Concluída |
 | **7c** | Recorrências — materialização automática (mensal/semanal/diária) offline + server | ✅ Concluída |
 | **7d** | Biometria iOS — Face ID/Touch ID no login (expo-local-authentication) + lock de sessão + toggle no Perfil | ✅ Concluída |
-| **8** | Vincular Supabase (migration ✅ · envs ✅ · conexão ✅ · trocar repos mobile + auth) | 🟡 Em andamento |
+| **8** | Vincular Supabase (migration ✅ · envs ✅ · auth Supabase + repos API/BFF ✅ · fallback offline ✅) | ✅ Concluída |
 | **9** | Server CRs ligados ao Postgres | ⬜ Pendente |
 
 ### 7.2 Testes
@@ -102,11 +102,13 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 2. ~~Copiar URL + anon key para `server/.env` e `mobile/.env`~~ ✅
 3. ~~Executar `server/src/migrations/001_cifra_core.sql` no SQL Editor~~ ✅ (2026-12-03)
 4. ~~Validar conexão~~ ✅ `/health` → `supabaseConfigured: true`; PostgREST `establishments`/`categories`/`entries` → 200
-5. Trocar repositories mobile (AsyncStorage) por chamadas PostgREST/Supabase
-6. Trocar auth local do server por Supabase Auth
-7. Server CRs → Postgres (Fase 9; hoje `memoryStore`)
+5. ~~Trocar repositories mobile por chamadas à API do BFF~~ ✅ (axios + fallback offline AsyncStorage)
+6. ~~Trocar auth local do server por Supabase Auth~~ ✅ (fallback local em `NODE_ENV=test`)
+7. Executar `002_entries_recurrence.sql` no SQL Editor (recorrência em `entries`)
+8. Server CRs → Postgres (Fase 9; hoje `memoryStore`)
 
-> App ainda offline-first com AsyncStorage. Service role (`SUPABASE_SERVICE_ROLE_KEY`) opcional — só para admin/bypass RLS no server.
+> Auth: mobile → `POST /auth/register|login` → Supabase Auth → JWT no SecureStore. Repos tentam API e caem no cache local offline. Service role (`SUPABASE_SERVICE_ROLE_KEY`) opcional — só para admin/bypass RLS no server.
+> Maratona E2E (`npm run test:maratona`, `NODE_ENV=development`) usará Supabase Auth — desligar "Confirm email" no dashboard ou usar conta confirmada.
 
 ---
 
