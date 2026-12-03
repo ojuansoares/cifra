@@ -30,6 +30,15 @@ function requireAuth(req: Request): string {
   return req.auth.userId
 }
 
+function assertCategoryAccess(categoryId: string, userId: string) {
+  const cat = categoriesRepo.getById(categoryId)
+  if (!cat) {
+    throw new AppError('Categoria não encontrada', 404, 'NOT_FOUND')
+  }
+  establishmentsRepo.assertOwner(cat.establishment_id, userId)
+  return cat
+}
+
 export const categoriesController = {
   list(req: Request, res: Response, next: NextFunction) {
     try {
@@ -63,7 +72,8 @@ export const categoriesController = {
 
   update(req: Request, res: Response, next: NextFunction) {
     try {
-      requireAuth(req)
+      const userId = requireAuth(req)
+      assertCategoryAccess(String(req.params.id), userId)
       const parsed = updateSchema.safeParse(req.body)
       if (!parsed.success) {
         throw new AppError(parsed.error.issues[0]?.message ?? 'Dados inválidos', 400, 'VALIDATION')
@@ -77,7 +87,8 @@ export const categoriesController = {
 
   remove(req: Request, res: Response, next: NextFunction) {
     try {
-      requireAuth(req)
+      const userId = requireAuth(req)
+      assertCategoryAccess(String(req.params.id), userId)
       categoriesRepo.softRemove(String(req.params.id))
       res.status(204).send()
     } catch (err) {

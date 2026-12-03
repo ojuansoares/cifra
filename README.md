@@ -75,18 +75,19 @@ Depois:  App (Redux) → Axios (JWT) → Node.js BFF → Supabase (PostgreSQL + 
 
 ---
 
-## Banco de dados (preparado — vincular depois)
+## Banco de dados (Supabase vinculado)
 
-Ainda sem banco ativo. O env já está pronto para **Supabase (PostgreSQL)**:
+**PostgreSQL no Supabase** já está ativo — migration `001_cifra_core.sql` aplicada (2026-12-03):
 
 ```
-estabelecimentos   → dados do negócio (nome, tipo, moeda)
-users              → usuários (estende auth.users)
-categories         → categorias de custo/receita
+estabelecimentos   → dados do negócio (nome, tipo, moeda) + RLS owner
+categories         → categorias de custo/receita (por estabelecimento)
 entries            → lançamentos (custo | receita, valor, data, recorrência)
-payments           → contas a pagar/receber (vencimento, status)
-budgets            → metas/orçamentos por categoria
+auth.users         → usuários Supabase Auth ( FK das tabelas acima )
 ```
+
+Env em `server/.env` (`SUPABASE_*`) e `mobile/.env` (`EXPO_PUBLIC_SUPABASE_*`).
+O app ainda grava offline (AsyncStorage); sync com a API é o próximo passo.
 
 > Schema detalhado e modelo de entidades: ver [`CIFRA-PLAN.md`](./CIFRA-PLAN.md).
 
@@ -116,13 +117,14 @@ budgets            → metas/orçamentos por categoria
 
 ## Status atual
 
-### ✅ Concluído (Fases 1–7b)
+### ✅ Concluído (Fases 1–7d + Supabase up)
 - [x] Monorepo `mobile/` + `server/`
 - [x] Tema Emerald Finance (light/dark + tokens income/expense)
 - [x] UI kit herdado do PetLink (Button, Card, Input, Typography, Toast, ConfirmModal...)
 - [x] Auth offline: registro, login, hidratação de sessão (SecureStore)
 - [x] **Biometria:** Face ID / Touch ID (`expo-local-authentication`) + `NSFaceIDUsageDescription`
 - [x] Auth server: JWT real + `dotenv` + `/auth/me` protegido
+- [x] **Supabase:** projeto + envs + migration 001 + validação `/health` e PostgREST
 - [x] Telas: AuthWelcome, Login, Register, ForgotPassword
 - [x] Tabs glass: Home, Lançamentos, Relatórios, Perfil
 - [x] **CRUD offline** de Lançamentos, Categorias (seed 8) e Estabelecimentos (multi)
@@ -134,10 +136,11 @@ budgets            → metas/orçamentos por categoria
 - [x] Server CRs estruturados (`/establishments`, `/categories`, `/entries`) em memória
 - [x] `.env.example` mobile e server
 - [x] CI GitHub Actions (tsc + test)
-- [x] Testes: 23 mobile + 20 server passando
+- [x] Testes: **60** server + **23** mobile (Jest) + catálogo [`CIFRA-TESTS.md`](./CIFRA-TESTS.md)
+- [x] Maratona E2E API (2026-12-03): **113 PASS · 0 FAIL**; bug ownership de categorias **corrigido**
 
 ### ⏳ Próximo
-- [ ] Vincular Supabase (envs + rodar migration + trocar repos por API)
+- [ ] Vincular Supabase no app (repos mobile → API + Supabase Auth)
 - [ ] Notificações de vencimento
 - [ ] Export CSV/PDF
 - [ ] Gráficos avançados (svg/victory)

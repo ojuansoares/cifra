@@ -1,5 +1,5 @@
 -- Migration 001: CIFRA core (establishments, categories, entries)
--- Status: PRONTA — executar no Supabase SQL Editor quando o banco for criado (Fase 8)
+-- Status: APLICADA em 2026-12-03 no Supabase (projeto cifra)
 -- Idempotente: seguro para rodar mais de uma vez (padrão PetLink)
 
 -- ═══════════════════════════════════════════════════════════

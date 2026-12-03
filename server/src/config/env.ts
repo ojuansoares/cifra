@@ -1,12 +1,27 @@
 import 'dotenv/config'
 import { z } from 'zod'
 
+/** Aceita string vazia do .env como "não definido". */
+const optionalNonEmpty = z.preprocess(
+  (value) => (value === '' || value === null ? undefined : value),
+  z.string().min(1).optional()
+)
+
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   API_URL: z.string().default('http://localhost:3000'),
-  SUPABASE_URL: z.string().optional(),
-  SUPABASE_ANON_KEY: z.string().optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
+  // Supabase — optional até a Fase 8/9
+  SUPABASE_URL: z.preprocess(
+    (value) => (value === '' || value === null ? undefined : value),
+    z.string().url().optional()
+  ),
+  SUPABASE_ANON_KEY: optionalNonEmpty,
+  SUPABASE_SERVICE_ROLE_KEY: optionalNonEmpty,
+  /** Valida JWT do Supabase Auth (quando trocar o auth local). */
+  SUPABASE_JWT_SECRET: optionalNonEmpty,
   JWT_SECRET: z.string().default('dev-secret-change-me'),
   CORS_ORIGIN: z.string().default('*'),
 })

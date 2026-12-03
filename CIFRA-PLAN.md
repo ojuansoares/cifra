@@ -86,19 +86,27 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 | **7b** | Relatórios reais (margem, custo fixo, ponto de equilíbrio, evolução 6 meses) + estrutura CRs no server (memória) | ✅ Concluída |
 | **7c** | Recorrências — materialização automática (mensal/semanal/diária) offline + server | ✅ Concluída |
 | **7d** | Biometria iOS — Face ID/Touch ID no login (expo-local-authentication) + lock de sessão + toggle no Perfil | ✅ Concluída |
-| **8** | Vincular Supabase (rodar migration, trocar repos por API) | ⬜ Pendente |
+| **8** | Vincular Supabase (migration ✅ · envs ✅ · conexão ✅ · trocar repos mobile + auth) | 🟡 Em andamento |
 | **9** | Server CRs ligados ao Postgres | ⬜ Pendente |
 
-### 7.1 Como aplicar o banco depois (Supabase)
+### 7.2 Testes
 
-1. Criar projeto em https://supabase.com
-2. Copiar URL + anon key para `server/.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`)
-3. Abrir **SQL Editor** do Supabase
-4. Colar e executar `server/src/migrations/001_cifra_core.sql`
+- Catálogo de casos: [`CIFRA-TESTS.md`](./CIFRA-TESTS.md)
+- Jest automático: `cd server && npm test` (inclui suíte `maratona.test.ts`)
+- Maratona E2E (server vivo): `npm run test:maratona` (requer `npm run dev` em :3000)
+- Resultado 2026-12-03: maratona **113 PASS · 0 FAIL** (1º run: 2 FAIL → bug ownership categories **corrigido**)
+
+### 7.1 Supabase — status
+
+1. ~~Criar projeto~~ ✅ `https://jheuonefpyacqneashus.supabase.co`
+2. ~~Copiar URL + anon key para `server/.env` e `mobile/.env`~~ ✅
+3. ~~Executar `server/src/migrations/001_cifra_core.sql` no SQL Editor~~ ✅ (2026-12-03)
+4. ~~Validar conexão~~ ✅ `/health` → `supabaseConfigured: true`; PostgREST `establishments`/`categories`/`entries` → 200
 5. Trocar repositories mobile (AsyncStorage) por chamadas PostgREST/Supabase
 6. Trocar auth local do server por Supabase Auth
+7. Server CRs → Postgres (Fase 9; hoje `memoryStore`)
 
-> Enquanto isso, o app roda 100% offline com AsyncStorage.
+> App ainda offline-first com AsyncStorage. Service role (`SUPABASE_SERVICE_ROLE_KEY`) opcional — só para admin/bypass RLS no server.
 
 ---
 
@@ -189,7 +197,7 @@ CORS_ORIGIN=*
 
 ## 7. Próximos passos (backlog ordenado)
 
-1. **Vincular Supabase** — criar projeto, preencher envs, trocar thunks locais por API.
+1. **Vincular Supabase** — 🟡 envs + migration + conexão ok; falta trocar repos mobile por API e auth por Supabase Auth.
 2. ~~**CRUD de Lançamentos**~~ ✅ (fase 7)
 3. ~~**Categorias padrão**~~ ✅ (fase 7)
 4. ~~**Recorrências**~~ ✅ (fase 7c) — materialização automática no fetch/list.
@@ -234,6 +242,8 @@ npm run typecheck
 | 2026-12-01 | Estilo de código herdado do PetLink (makeStyles, tokens, UI kit) |
 | 2026-12-02 | Recorrência materializada no fetch/list (offline + memória server) — sem job/cron por ora |
 | 2026-12-02 | Biometria iOS via expo-local-authentication (mesmo padrão PetLink); labels dinâmicos Face ID/Touch ID; logout com biometria = soft-lock da sessão |
+| 2026-12-03 | Supabase criado e migration 001 aplicada; service role vazio por ora (anon + RLS); secret key só no server se precisar bypassar RLS |
+| 2026-12-03 | Maratona E2E da API (114 casos); casos principais portados p/ Jest (`maratona.test.ts`); fix ownership em categories update/remove — revalidado 113 PASS / 0 FAIL |
 
 ---
 
