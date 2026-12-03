@@ -21,6 +21,15 @@ export const authController = {
     }
   },
 
+  async refresh(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.refreshToken(req.body?.refreshToken)
+      res.json(result)
+    } catch (err) {
+      next(err)
+    }
+  },
+
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.auth) throw new AppError('Não autenticado', 401, 'UNAUTHORIZED')
@@ -31,7 +40,32 @@ export const authController = {
     }
   },
 
-  async logout(_req: Request, res: Response) {
-    res.json({ ok: true })
+  async forgotPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.forgotPassword(req.body?.email)
+      res.json(result)
+    } catch (err) {
+      next(err)
+    }
+  },
+
+  async resendConfirmation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.resendConfirmation(req.body?.email)
+      res.json(result)
+    } catch (err) {
+      next(err)
+    }
+  },
+
+  async logout(req: Request, res: Response, next: NextFunction) {
+    try {
+      const header = req.headers.authorization
+      const accessToken = header?.startsWith('Bearer ') ? header.slice(7) : undefined
+      const result = await authService.logout(accessToken)
+      res.json(result)
+    } catch (err) {
+      next(err)
+    }
   },
 }

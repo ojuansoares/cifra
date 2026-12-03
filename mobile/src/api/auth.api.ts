@@ -47,3 +47,26 @@ export async function meApi(): Promise<AuthUserDto> {
     throw new Error(apiErrorMessage(err, 'Erro ao carregar usuário'))
   }
 }
+
+export async function forgotPasswordApi(email: string): Promise<{ message: string }> {
+  try {
+    const { data } = await api.post<{ message: string }>('/auth/forgot-password', {
+      email,
+    })
+    return data
+  } catch (err: any) {
+    throw new Error(apiErrorMessage(err, 'Não foi possível enviar o email'))
+  }
+}
+
+export async function resendConfirmationApi(email: string): Promise<{ message: string }> {
+  try {
+    const { data } = await api.post<{ message: string }>('/auth/resend-confirmation', {
+      email,
+    })
+    return data
+  } catch (err: any) {
+    throw new Error(apiErrorMessage(err, 'Não foi possível reenviar o email'))
+  }
+}
+

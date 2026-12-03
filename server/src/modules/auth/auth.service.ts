@@ -156,6 +156,43 @@ export const authService = {
     }
   },
 
+  /** Troca refresh token por nova sessão (local ou Supabase). */
+  async refreshToken(refreshToken?: string) {
+    if (!refreshToken) {
+      throw new AppError('Refresh token é obrigatório', 400, 'VALIDATION')
+    }
+
+    if (useLocalAuth()) {
+      let payload: { userId?: string; type?: string }
+      try {
+        payload = jwt.verify(refreshToken, env.JWT_SECRET) as {
+          userId?: string
+          type?: string
+        }
+      } catch {
+        throw new AppError('Refresh token inválido ou expirado', 401, 'UNAUTHORIZED')
+      }
+      if (payload.type !== 'refresh' || !payload.userId) {
+        throw new AppError('Refresh token inválido ou expirado', 401, 'UNAUTHORIZED')
+      }
+      for (const user of memoryUsers.values()) {
+        if (user.id === payload.userId) {
+          return { ...signLocalTokens(user), user: toPublicUser(user) }
+        }
+      }
+      throw new AppError('Refresh token inválido ou expirado', 401, 'UNAUTHORIZED')
+    }
+
+    const supabase = getSupabase()!
+    const { data, error } = await supabase.auth.refreshSession({
+      refresh_token: refreshToken,
+    })
+    if (error || !data.session || !data.user) {
+      throw new AppError('Refresh token inválido ou expirado', 401, 'UNAUTHORIZED')
+    }
+    return sessionResponse(data.session, data.user)
+  },
+
   async login(payload: { email?: string; password?: string }) {
     const email = payload.email?.trim().toLowerCase()
     const password = payload.password
@@ -204,6 +241,67 @@ export const authService = {
     throw new AppError('Usuário não encontrado', 404, 'NOT_FOUND')
   },
 
+  /** Envia email de recuperação de senha (Supabase Auth). */
+  async forgotPassword(email?: string) {
+    const normalized = email?.trim().toLowerCase()
+    if (!normalized) {
+      throw new AppError('Email é obrigatório', 400, 'VALIDATION')
+    }
+
+    // Resposta uniforme (não revela se a conta existe).
+    const generic = {
+      message: 'Se o email existir, enviaremos as instruções de recuperação.',
+    }
+
+    if (useLocalAuth()) {
+      if (memoryUsers.has(normalized)) {
+        return { ...generic, message: 'Instruções enviadas (modo local).' }
+      }
+      return generic
+    }
+
+    const supabase = getSupabase()!
+    const { error } = await supabase.auth.resetPasswordForEmail(normalized, {
+      redirectTo: process.env.SUPABASE_RESET_REDIRECT ?? `${env.API_URL}/health`,
+    })
+    if (error && !/rate/i.test(error.message)) {
+      // Erros de rate/infra não devem vazar; validação básica sim.
+      if (error.message.toLowerCase().includes('invalid')) {
+        throw new AppError('Email inválido', 400, 'VALIDATION')
+      }
+    }
+    return generic
+  },
+
+  /** Reenvia email de confirmação de cadastro. */
+  async resendConfirmation(email?: string) {
+    const normalized = email?.trim().toLowerCase()
+    if (!normalized) {
+      throw new AppError('Email é obrigatório', 400, 'VALIDATION')
+    }
+
+    const generic = {
+      message: 'Se o email existir e ainda não foi confirmado, enviaremos o link.',
+    }
+
+    if (useLocalAuth()) {
+      return generic
+    }
+
+    const supabase = getSupabase()!
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: normalized,
+      options: {
+        emailRedirectTo: process.env.SUPABASE_RESET_REDIRECT ?? `${env.API_URL}/health`,
+      },
+    })
+    if (error && error.message.toLowerCase().includes('invalid')) {
+      throw new AppError('Email inválido', 400, 'VALIDATION')
+    }
+    return generic
+  },
+
   /** Usado pelo middleware quando o token é Supabase JWT. */
   async resolveSupabaseUser(token: string): Promise<{ userId: string; email: string } | null> {
     if (!isSupabaseConfigured) return null
@@ -218,5 +316,35 @@ export const authService = {
     } catch {
       return null
     }
+  },
+
+  /**
+   * Revoga a sessão no Supabase (refresh + access) usando o JWT do usuário.
+   * POST /auth/v1/logout com Bearer — sem service role.
+   * Local/test: stateless (nada a revogar).
+   */
+  async logout(accessToken?: string): Promise<{ ok: true }> {
+    if (useLocalAuth() || !accessToken) {
+      return { ok: true }
+    }
+
+    try {
+      const res = await fetch(`${env.SUPABASE_URL}/auth/v1/logout`, {
+        method: 'POST',
+        headers: {
+          apikey: env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      })
+      // 200/204 ok; 401/403 = token já inválido/expirado → ignora (idempotente)
+      if (!res.ok && res.status !== 401 && res.status !== 403) {
+        console.warn('[auth.logout] Supabase logout HTTP', res.status)
+      }
+    } catch (err) {
+      console.warn('[auth.logout] falha ao revogar sessão:', (err as Error).message)
+    }
+
+    return { ok: true }
   },
 }

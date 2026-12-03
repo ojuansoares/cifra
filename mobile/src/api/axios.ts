@@ -46,6 +46,16 @@ export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ??
   (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000')
 
+type AuthInterceptorHandlers = {
+  onAuthFailure?: () => void
+}
+
+let authHandlers: AuthInterceptorHandlers = {}
+
+export const setApiAuthHandlers = (handlers: AuthInterceptorHandlers) => {
+  authHandlers = handlers
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
@@ -66,13 +76,45 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (__DEV__) {
       const status = error.response?.status ?? 'NETWORK'
       const method = error.config?.method?.toUpperCase() ?? '?'
       const url = `${error.config?.baseURL ?? API_BASE_URL}${error.config?.url ?? ''}`
       const body = error.response?.data ? JSON.stringify(error.response.data) : ''
       console.log(`[API][ERROR] ${method} ${url} -> ${status} ${body}`)
+    }
+
+    const original = error.config
+    if (error.response?.status === 401 && original && !original._retry) {
+      original._retry = true
+      try {
+        const tokens = await readAuthTokens()
+        if (!tokens?.refreshToken) {
+          authHandlers.onAuthFailure?.()
+          throw error
+        }
+
+        const { data } = await axios.post<{ accessToken: string; refreshToken: string | null }>(
+          `${API_BASE_URL}/auth/refresh`,
+          { refreshToken: tokens.refreshToken }
+        )
+
+        await writeAuthTokens({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken ?? null,
+        })
+
+        original.headers.Authorization = `Bearer ${data.accessToken}`
+        return api(original)
+      } catch (refreshErr) {
+        if (refreshErr === error) throw error
+        if ((refreshErr as any)?.response?.status === 401) {
+          await clearAuthTokens()
+          authHandlers.onAuthFailure?.()
+        }
+        throw error
+      }
     }
 
     if (error.code === 'ECONNABORTED' && error.message?.includes('timeout')) {

@@ -68,7 +68,15 @@ async function main() {
     body: { name: 'Usuário A', email: emailA, password },
   })
   expectStatus(regA, 201, 'POST /auth/register A → 201')
-  expect(!!regA.body?.accessToken, 'register A retorna accessToken')
+  if (regA.body?.needsEmailConfirmation) {
+    log(
+      false,
+      'register A retorna accessToken',
+      'Confirm email ON no Supabase — desligar (Dashboard → Auth → Email) para maratona E2E ou usar NODE_ENV=test'
+    )
+  } else {
+    expect(!!regA.body?.accessToken, 'register A retorna accessToken')
+  }
   expect(regA.body?.user?.email === emailA, 'register A email correto')
   const tokenA = regA.body?.accessToken
 
@@ -77,6 +85,21 @@ async function main() {
   })
   expectStatus(regB, 201, 'POST /auth/register B → 201')
   const tokenB = regB.body?.accessToken
+
+  if (!tokenA || !tokenB) {
+    console.log(
+      '\n⚠️  Abortando resto da maratona: sem tokens (Confirm email ON).'
+    )
+    console.log(
+      '    Opções: (1) Dashboard → Auth → Email → desligar Confirm email (grátis, sem SMTP); (2) rodar com NODE_ENV=test; (3) usar contas já confirmadas.\n'
+    )
+    console.log('\n══════════════════════════════')
+    console.log(
+      `RESULTADO: ${pass} PASS · ${fail} FAIL · ${warn} WARN · total ${pass + fail + warn}`
+    )
+    console.log('══════════════════════════════')
+    process.exit(fail > 0 ? 1 : 0)
+  }
 
   const regDup = await api('POST', '/auth/register', {
     body: { name: 'Dup', email: emailA, password },
@@ -96,7 +119,7 @@ async function main() {
   })
   expectStatus(loginOk, 200, 'POST /auth/login OK → 200')
   expect(!!loginOk.body?.accessToken, 'login retorna accessToken')
-  const tokenA2 = loginOk.body?.accessToken || tokenA
+  let tokenA2 = loginOk.body?.accessToken || tokenA
 
   const loginBad = await api('POST', '/auth/login', {
     body: { email: emailA, password: 'senhaErrada' },
@@ -120,15 +143,40 @@ async function main() {
   expectStatus(protectedOk, 200, 'GET /me/protected → 200')
   expect(protectedOk.body?.auth?.userId === regA.body?.user?.id, 'protected.userId coerente')
 
+  const refreshTokenA = regA.body?.refreshToken
   const logout = await api('POST', '/auth/logout', { token: tokenA2 })
-  expectStatus(logout, 200, 'POST /auth/logout → 200 (stateless)')
+  expectStatus(logout, 200, 'POST /auth/logout → 200')
 
-  // token "revogado" ainda vale (stateless) — WARN esperado
+  // Refresh revogado após logout (sessão derrubada no Supabase)
+  if (refreshTokenA) {
+    const refreshAfter = await api('POST', '/auth/refresh', {
+      body: { refreshToken: refreshTokenA },
+    })
+    expect(
+      refreshAfter.status === 401,
+      'refresh do token A → 401 após logout (sessão revogada)',
+      `got ${refreshAfter.status}`
+    )
+  }
+
+  // Access JWT: Supabase derruba a sessão — getUser passa a rejeitar
   const meAfterLogout = await api('GET', '/auth/me', { token: tokenA2 })
   expect(
-    meAfterLogout.status === 200 ? 'warn' : true,
-    'logout é stateless (token ainda válido) — ok p/ scaffold'
+    meAfterLogout.status !== 200,
+    'access antigo rejeitado após logout (sessão revogada)',
+    `got ${meAfterLogout.status}`
   )
+
+  // Re-login p/ resto da maratona (token anterior foi revogado)
+  const reloginA = await api('POST', '/auth/login', {
+    body: { email: emailA, password },
+  })
+  expectStatus(reloginA, 200, 're-login A após logout → 200')
+  if (!reloginA.body?.accessToken) {
+    console.log('\n⚠️  Abortando: re-login A falhou após logout.\n')
+    return
+  }
+  tokenA2 = reloginA.body.accessToken
 
   // ── 3. ESTABLISHMENTS ═══
   console.log('\n═══ 3. ESTABLISHMENTS ═══')

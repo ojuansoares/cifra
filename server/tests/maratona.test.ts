@@ -92,7 +92,7 @@ describe('Maratona: multi-tenant + ownership + validações', () => {
       expect(res.status).toBe(401)
     })
 
-    it('POST /auth/logout → 200 (stateless)', async () => {
+    it('POST /auth/logout → 200', async () => {
       const res = await request(app)
         .post('/auth/logout')
         .set('Authorization', `Bearer ${tokenA}`)

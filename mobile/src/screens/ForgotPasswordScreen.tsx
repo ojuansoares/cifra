@@ -14,8 +14,12 @@ import { StackScreenProps } from '@react-navigation/stack'
 import { LinearGradient } from 'expo-linear-gradient'
 import { AuthStackParamList } from '../navigation/types'
 import { useTheme } from '../hooks/useTheme'
-import { useAppDispatch } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
 import { showToast } from '../store/slices/uiSlice'
+import {
+  forgotPasswordThunk,
+  selectAuthLoading,
+} from '../store/slices/authSlice'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Input } from '../components/ui/Input'
@@ -26,8 +30,10 @@ type Props = StackScreenProps<AuthStackParamList, 'ForgotPassword'>
 export default function ForgotPasswordScreen({ navigation }: Readonly<Props>) {
   const { colors } = useTheme()
   const dispatch = useAppDispatch()
+  const isLoading = useAppSelector(selectAuthLoading)
 
   const [email, setEmail] = React.useState('')
+  const [sent, setSent] = React.useState(false)
   const panelTranslateY = React.useRef(new Animated.Value(46)).current
   const panelOpacity = React.useRef(new Animated.Value(0)).current
 
@@ -41,24 +47,84 @@ export default function ForgotPasswordScreen({ navigation }: Readonly<Props>) {
       }),
       Animated.timing(panelOpacity, {
         toValue: 1,
-        duration: 340,
+        duration: 360,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start()
   }, [panelOpacity, panelTranslateY])
 
-  const handleSend = () => {
-    if (!email.trim()) return
-    dispatch(
-      showToast({
-        type: 'info',
-        title: 'Em breve',
-        message:
-          'A recuperação de senha ficará disponível quando o banco estiver conectado.',
-      })
+  const handleSend = async () => {
+    if (!email.trim() || isLoading) return
+    try {
+      await dispatch(forgotPasswordThunk(email.trim())).unwrap()
+      setSent(true)
+      dispatch(
+        showToast({
+          type: 'info',
+          title: 'Email enviado',
+          message:
+            'Se a conta existir, você receberá as instruções de recuperação.',
+        })
+      )
+    } catch {
+      // erro no estado global de auth
+    }
+  }
+
+  if (sent) {
+    return (
+      <View style={styles.screen}>
+        <LinearGradient
+          colors={['#064E3B', '#059669']}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
+          style={styles.gradient}
+        />
+        <KeyboardAvoidingView
+          style={styles.keyboardContainer}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Animated.View
+            style={[
+              styles.bottomSheet,
+              { opacity: panelOpacity, transform: [{ translateY: panelTranslateY }] },
+            ]}
+          >
+            <ScrollView
+              contentContainerStyle={styles.container}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Card variant="organic" style={styles.card}>
+                <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                  <Ionicons
+                    name="mail-unread-outline"
+                    size={48}
+                    color={colors.primary}
+                  />
+                </View>
+                <Heading style={{ textAlign: 'center', marginBottom: 8 }}>
+                  Verifique seu email
+                </Heading>
+                <Text
+                  size="sm"
+                  color="mutedForeground"
+                  style={{ textAlign: 'center', marginBottom: 24 }}
+                >
+                  Se existir uma conta para {email.trim()}, enviamos um link de
+                  recuperação. Abra o email para redefinir a senha.
+                </Text>
+                <Button
+                  label="Voltar ao login"
+                  onPress={() => navigation.navigate('Login')}
+                />
+              </Card>
+            </ScrollView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </View>
     )
-    navigation.goBack()
   }
 
   return (
@@ -101,8 +167,7 @@ export default function ForgotPasswordScreen({ navigation }: Readonly<Props>) {
                 Esqueceu a senha?
               </Heading>
               <Text size="sm" color="mutedForeground" style={styles.subtitle}>
-                Informe seu email. A recuperação será ativada quando o backend estiver
-                conectado.
+                Informe seu email. Enviaremos um link para redefinir a senha.
               </Text>
 
               <Input
@@ -118,9 +183,10 @@ export default function ForgotPasswordScreen({ navigation }: Readonly<Props>) {
               />
 
               <Button
-                label="Enviar instruções"
+                label={isLoading ? 'Enviando...' : 'Enviar instruções'}
                 onPress={handleSend}
-                disabled={!email.trim()}
+                disabled={!email.trim() || isLoading}
+                loading={isLoading}
                 style={styles.buttonSpacing}
               />
             </Card>

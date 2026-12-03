@@ -1,7 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux'
+import { setApiAuthHandlers } from '../api/axios'
 
-import authReducer from './slices/authSlice'
+import authReducer, { logout } from './slices/authSlice'
 import uiReducer from './slices/uiSlice'
 import establishmentsReducer from './slices/establishmentsSlice'
 import categoriesReducer from './slices/categoriesSlice'
@@ -14,6 +15,12 @@ export const store = configureStore({
     establishments: establishmentsReducer,
     categories: categoriesReducer,
     entries: entriesReducer,
+  },
+})
+
+setApiAuthHandlers({
+  onAuthFailure: () => {
+    store.dispatch(logout())
   },
 })
 

@@ -94,7 +94,7 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 - Catálogo de casos: [`CIFRA-TESTS.md`](./CIFRA-TESTS.md)
 - Jest automático: `cd server && npm test` (inclui suíte `maratona.test.ts`)
 - Maratona E2E (server vivo): `npm run test:maratona` (requer `npm run dev` em :3000)
-- Resultado 2026-12-03: maratona **113 PASS · 0 FAIL** (1º run: 2 FAIL → bug ownership categories **corrigido**)
+- Resultado 2026-12-03: maratona **116 PASS · 0 FAIL · 0 WARN** (Confirm email OFF + logout revoga sessão)
 
 ### 7.1 Supabase — status
 
@@ -104,11 +104,16 @@ O **CIFRA** ajuda o dono de um estabelecimento a responder:
 4. ~~Validar conexão~~ ✅ `/health` → `supabaseConfigured: true`; PostgREST `establishments`/`categories`/`entries` → 200
 5. ~~Trocar repositories mobile por chamadas à API do BFF~~ ✅ (axios + fallback offline AsyncStorage)
 6. ~~Trocar auth local do server por Supabase Auth~~ ✅ (fallback local em `NODE_ENV=test`)
-7. Executar `002_entries_recurrence.sql` no SQL Editor (recorrência em `entries`)
-8. Server CRs → Postgres (Fase 9; hoje `memoryStore`)
+7. ~~Executar `002_entries_recurrence.sql`~~ ✅ via MCP Supabase (2026-12-03)
+8. ~~Política de confirmação de email~~ ✅ **Confirm email OFF** (sem SMTP; cadastro loga na hora)
+9. Server CRs → Postgres (Fase 9; hoje `memoryStore`)
 
-> Auth: mobile → `POST /auth/register|login` → Supabase Auth → JWT no SecureStore. Repos tentam API e caem no cache local offline. Service role (`SUPABASE_SERVICE_ROLE_KEY`) opcional — só para admin/bypass RLS no server.
-> Maratona E2E (`npm run test:maratona`, `NODE_ENV=development`) usará Supabase Auth — desligar "Confirm email" no dashboard ou usar conta confirmada.
+> Auth: mobile → `POST /auth/register|login` → Supabase Auth → JWT no SecureStore. Repos tentam API e caem no cache local offline.
+> **Confirm email OFF** (`mailer_autoconfirm: true`) — sem SMTP/pagamento; register devolve session e o app loga na hora. APIs `POST /auth/forgot-password` e `POST /auth/resend-confirmation` permanecem (reutilizáveis se ligar confirmação no futuro). Templates HTML em `supabase/email-templates/` só se precisar editar o conteúdo (exige SMTP custom).
+> **Refresh:** `POST /auth/refresh` + interceptor axios em 401 (estilo PetLink); `onAuthFailure` → `logout` no store.
+> **Logout:** `POST /auth/logout` revoga a sessão no Supabase (refresh + access passam a falhar) com o JWT do usuário — sem service role. Mobile chama a API no `logoutThunk` (fora do soft-lock de biometria).
+> **Maratona E2E:** register devolve token com Confirm email OFF. Se alguém ligar ON, o script aborta com aviso (`needsEmailConfirmation`).
+> Service role (`SUPABASE_SERVICE_ROLE_KEY`) opcional — só para admin/bypass RLS no server.
 
 ---
 
@@ -199,7 +204,7 @@ CORS_ORIGIN=*
 
 ## 7. Próximos passos (backlog ordenado)
 
-1. **Vincular Supabase** — 🟡 envs + migration + conexão ok; falta trocar repos mobile por API e auth por Supabase Auth.
+1. ~~**Vincular Supabase**~~ ✅ (fase 8) — migrations, auth Supabase (Confirm email OFF), refresh + logout com revogação, repos via BFF.
 2. ~~**CRUD de Lançamentos**~~ ✅ (fase 7)
 3. ~~**Categorias padrão**~~ ✅ (fase 7)
 4. ~~**Recorrências**~~ ✅ (fase 7c) — materialização automática no fetch/list.
@@ -245,7 +250,7 @@ npm run typecheck
 | 2026-12-02 | Recorrência materializada no fetch/list (offline + memória server) — sem job/cron por ora |
 | 2026-12-02 | Biometria iOS via expo-local-authentication (mesmo padrão PetLink); labels dinâmicos Face ID/Touch ID; logout com biometria = soft-lock da sessão |
 | 2026-12-03 | Supabase criado e migration 001 aplicada; service role vazio por ora (anon + RLS); secret key só no server se precisar bypassar RLS |
-| 2026-12-03 | Maratona E2E da API (114 casos); casos principais portados p/ Jest (`maratona.test.ts`); fix ownership em categories update/remove — revalidado 113 PASS / 0 FAIL |
+| 2026-12-03 | Maratona E2E da API; casos portados p/ Jest; fix ownership categories; Confirm email OFF; refresh + logout com revogação de sessão — **116 PASS / 0 FAIL / 0 WARN** |
 
 ---
 

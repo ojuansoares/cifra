@@ -78,7 +78,7 @@ Fase 9:  Server CRs → Postgres (hoje memoryStore)
 
 ## Banco de dados (Supabase vinculado)
 
-**PostgreSQL no Supabase** já está ativo — migrations `001_cifra_core.sql` ✅ (2026-12-03) · `002_entries_recurrence.sql` ⏳ (executar no SQL Editor):
+**PostgreSQL no Supabase** já está ativo — migrations `001_cifra_core.sql` ✅ e `002_entries_recurrence.sql` ✅ (2026-12-03):
 
 ```
 estabelecimentos   → dados do negócio (nome, tipo, moeda) + RLS owner
@@ -88,7 +88,14 @@ auth.users         → usuários Supabase Auth ( FK das tabelas acima )
 ```
 
 Env em `server/.env` (`SUPABASE_*`) e `mobile/.env` (`EXPO_PUBLIC_SUPABASE_*`).
-O app ainda grava offline (AsyncStorage); sync com a API é o próximo passo.
+
+**Auth Supabase (Confirm email OFF — sem SMTP):**
+- Cadastro → login direto (sem confirmação de email)
+- Recuperação de senha: `POST /auth/forgot-password`
+- Reenvio de confirmação: `POST /auth/resend-confirmation` (fica pronto se ligar ON depois)
+- Refresh automático: `POST /auth/refresh` (interceptor axios em 401)
+- Logout revoga a sessão no Supabase: `POST /auth/logout`
+- Templates HTML opcionais em [`supabase/email-templates/`](./supabase/email-templates/README.md) (editar exige SMTP custom)
 
 > Schema detalhado e modelo de entidades: ver [`CIFRA-PLAN.md`](./CIFRA-PLAN.md).
 
@@ -137,11 +144,10 @@ O app ainda grava offline (AsyncStorage); sync com a API é o próximo passo.
 - [x] Server CRs estruturados (`/establishments`, `/categories`, `/entries`) em memória
 - [x] `.env.example` mobile e server
 - [x] CI GitHub Actions (tsc + test)
-- [x] Testes: **60** server + **23** mobile (Jest) + catálogo [`CIFRA-TESTS.md`](./CIFRA-TESTS.md)
-- [x] Maratona E2E API (2026-12-03): **113 PASS · 0 FAIL**; bug ownership de categorias **corrigido**
+- [x] Testes: **67** server + **23** mobile (Jest) + catálogo [`CIFRA-TESTS.md`](./CIFRA-TESTS.md)
+- [x] Maratona E2E API (2026-12-03): **116 PASS · 0 FAIL · 0 WARN**; Confirm email OFF; logout revoga sessão
 
 ### ⏳ Próximo
-- [ ] Vincular Supabase no app (repos mobile → API + Supabase Auth)
 - [ ] Notificações de vencimento
 - [ ] Export CSV/PDF
 - [ ] Gráficos avançados (svg/victory)

@@ -1,8 +1,8 @@
 # CIFRA — Catálogo de casos de teste
 
 > Maratona manual (server vivo) + suítes Jest automáticas (`server/tests/`).
-> Última maratona: **2026-12-03** — **113 PASS · 0 FAIL · 1 WARN** (após fix ownership).
-> Jest: **60** server · **23** mobile.
+> Última maratona: **2026-12-03** — **116 PASS · 0 FAIL · 0 WARN** (logout revoga sessão Supabase).
+> Jest: **67** server · **23** mobile.
 
 ---
 
@@ -44,8 +44,14 @@ Resto da maratona (edges, unicode, cascade detalhado) coberto pelo script E2E.
 | 2.9 | `GET /auth/me` sem token | 401 | ✅ |
 | 2.10 | `GET /auth/me` token inválido | 401 | ✅ |
 | 2.11 | `GET /me/protected` | 200 + payload JWT | ✅ |
-| 2.12 | `POST /auth/logout` | 200 (stateless) | ✅ |
-| 2.13 | Token ainda válido após logout | 200 — **WARN** (scaffold; blacklist p/ prod) | ⚠️ |
+| 2.12 | `POST /auth/logout` | 200 + revoga sessão Supabase | ✅ |
+| 2.13 | Refresh/access após logout | 401 (sessão revogada). Re-login funciona | ✅ E2E |
+| 2.14 | `POST /auth/forgot-password` | 200 + message uniforme | ✅ novo |
+| 2.15 | `POST /auth/resend-confirmation` | 200 + message uniforme | ✅ novo |
+| 2.16 | Register com Confirm email ON | 201 + `needsEmailConfirmation` + `accessToken:null` | ⚠️ só se ON (hoje OFF) |
+| 2.17 | `POST /auth/refresh` | 200 + nova sessão; `/auth/me` aceita access novo | ✅ |
+| 2.18 | `POST /auth/refresh` sem token | 400 | ✅ |
+| 2.19 | `POST /auth/refresh` token inválido | 401 | ✅ |
 
 ## 3. Establishments (multi-tenant)
 
@@ -128,8 +134,8 @@ Resto da maratona (edges, unicode, cascade detalhado) coberto pelo script E2E.
 
 | Data | Bug | Status |
 |---|---|---|
-| 2026-12-03 | `categories.update` / `remove` sem `assertOwner` (cross-user 200/204) | ✅ Corrigido — revalidado: maratona **113 PASS · 0 FAIL** |
+| 2026-12-03 | `categories.update` / `remove` sem `assertOwner` (cross-user 200/204) | ✅ Corrigido — revalidado: maratona **116 PASS · 0 FAIL** |
 
 ## Warnings conhecidos
 
-- **Logout stateless**: token JWT segue válido até expirar (7d). Blacklist/revogação = backlog (Supabase Auth resolve).
+- **Nenhum** — logout revoga sessão Supabase (2026-12-03); Confirm email OFF.

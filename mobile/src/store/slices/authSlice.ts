@@ -1,6 +1,14 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import { loginApi, meApi, registerApi, AuthUserDto } from '../../api/auth.api'
 import {
+  forgotPasswordApi,
+  loginApi,
+  meApi,
+  registerApi,
+  resendConfirmationApi,
+  AuthUserDto,
+} from '../../api/auth.api'
+import {
+  api,
   clearAuthTokens,
   readAuthTokens,
   writeAuthTokens,
@@ -23,9 +31,19 @@ interface AuthState {
   user: AuthUser | null
   accessToken: string | null
   isLoading: boolean
-  loadingContext: 'login' | 'logout' | 'register' | 'hydrate' | 'forgotPassword' | null
+  loadingContext:
+    | 'login'
+    | 'logout'
+    | 'register'
+    | 'hydrate'
+    | 'forgotPassword'
+    | 'resendConfirmation'
+    | null
   error: string | null
   hydrated: boolean
+  /** Cadastro criado, aguardando confirmação de email (opção B). */
+  pendingEmailConfirmation: boolean
+  pendingConfirmationEmail: string | null
 }
 
 const toAuthUser = (user: AuthUserDto): AuthUser => ({
@@ -38,6 +56,16 @@ type SessionPayload = {
   accessToken: string
   user: AuthUserDto
 }
+
+type RegisterResult =
+  | ({ needsEmailConfirmation?: false } & SessionPayload)
+  | {
+      needsEmailConfirmation: true
+      message: string
+      email: string
+      accessToken?: null
+      user?: AuthUserDto
+    }
 
 async function persistSession(data: {
   accessToken: string | null
@@ -88,15 +116,19 @@ export const registerThunk = createAsyncThunk(
     try {
       const data = await registerApi(payload)
       if (data.needsEmailConfirmation || !data.accessToken) {
-        return rejectWithValue(
-          data.message ?? 'Confirme seu email para ativar a conta.'
-        )
+        const result: RegisterResult = {
+          needsEmailConfirmation: true,
+          message: data.message ?? 'Confirme seu email para ativar a conta.',
+          email: data.user?.email ?? payload.email,
+        }
+        return result
       }
       const session = await persistSession(data)
       if (!session) {
         return rejectWithValue(data.message ?? 'Cadastro criado. Faça login.')
       }
-      return session
+      const ok: RegisterResult = session
+      return ok
     } catch (err: any) {
       return rejectWithValue(err?.message ?? 'Erro ao cadastrar')
     }
@@ -119,6 +151,28 @@ export const loginThunk = createAsyncThunk(
   }
 )
 
+export const forgotPasswordThunk = createAsyncThunk(
+  'auth/forgotPassword',
+  async (email: string, { rejectWithValue }) => {
+    try {
+      return await forgotPasswordApi(email)
+    } catch (err: any) {
+      return rejectWithValue(err?.message ?? 'Não foi possível enviar o email')
+    }
+  }
+)
+
+export const resendConfirmationThunk = createAsyncThunk(
+  'auth/resendConfirmation',
+  async (email: string, { rejectWithValue }) => {
+    try {
+      return await resendConfirmationApi(email)
+    } catch (err: any) {
+      return rejectWithValue(err?.message ?? 'Não foi possível reenviar o email')
+    }
+  }
+)
+
 export const logoutThunk = createAsyncThunk('auth/logout', async () => {
   const biometricEnabled = await isBiometricEnabled()
 
@@ -129,6 +183,12 @@ export const logoutThunk = createAsyncThunk('auth/logout', async () => {
   }
 
   try {
+    // Revoga sessão no Supabase (best-effort — falha de rede não impede logout local)
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      // ignore
+    }
     await clearAuthTokens()
     await clearCachedUser()
   } finally {
@@ -207,6 +267,8 @@ const initialState: AuthState = {
   loadingContext: null,
   error: null,
   hydrated: false,
+  pendingEmailConfirmation: false,
+  pendingConfirmationEmail: null,
 }
 
 const authSlice = createSlice({
@@ -217,10 +279,17 @@ const authSlice = createSlice({
       state.error = null
     },
 
+    clearPendingEmailConfirmation: (state) => {
+      state.pendingEmailConfirmation = false
+      state.pendingConfirmationEmail = null
+    },
+
     logout: (state) => {
       state.user = null
       state.accessToken = null
       state.error = null
+      state.pendingEmailConfirmation = false
+      state.pendingConfirmationEmail = null
       void clearAuthTokens()
       void clearCachedUser()
       void disableBiometricCompletely()
@@ -236,6 +305,15 @@ const authSlice = createSlice({
       .addCase(registerThunk.fulfilled, (s, a) => {
         s.isLoading = false
         s.loadingContext = null
+        if (a.payload.needsEmailConfirmation) {
+          s.pendingEmailConfirmation = true
+          s.pendingConfirmationEmail = a.payload.email
+          s.accessToken = null
+          s.user = null
+          return
+        }
+        s.pendingEmailConfirmation = false
+        s.pendingConfirmationEmail = null
         s.accessToken = a.payload.accessToken
         s.user = toAuthUser(a.payload.user)
         void setBiometricSessionLocked(false)
@@ -257,9 +335,43 @@ const authSlice = createSlice({
         s.loadingContext = null
         s.accessToken = a.payload.accessToken
         s.user = toAuthUser(a.payload.user)
+        s.pendingEmailConfirmation = false
+        s.pendingConfirmationEmail = null
         void setBiometricSessionLocked(false)
       })
       .addCase(loginThunk.rejected, (s, a) => {
+        s.isLoading = false
+        s.loadingContext = null
+        s.error = a.payload as string
+      })
+
+    builder
+      .addCase(forgotPasswordThunk.pending, (s) => {
+        s.isLoading = true
+        s.loadingContext = 'forgotPassword'
+        s.error = null
+      })
+      .addCase(forgotPasswordThunk.fulfilled, (s) => {
+        s.isLoading = false
+        s.loadingContext = null
+      })
+      .addCase(forgotPasswordThunk.rejected, (s, a) => {
+        s.isLoading = false
+        s.loadingContext = null
+        s.error = a.payload as string
+      })
+
+    builder
+      .addCase(resendConfirmationThunk.pending, (s) => {
+        s.isLoading = true
+        s.loadingContext = 'resendConfirmation'
+        s.error = null
+      })
+      .addCase(resendConfirmationThunk.fulfilled, (s) => {
+        s.isLoading = false
+        s.loadingContext = null
+      })
+      .addCase(resendConfirmationThunk.rejected, (s, a) => {
         s.isLoading = false
         s.loadingContext = null
         s.error = a.payload as string
@@ -325,7 +437,7 @@ const authSlice = createSlice({
   },
 })
 
-export const { clearError, logout } = authSlice.actions
+export const { clearError, clearPendingEmailConfirmation, logout } = authSlice.actions
 export default authSlice.reducer
 
 // ─── Selectors ───────────────────────────────────────────────
@@ -335,3 +447,7 @@ export const selectAuthLoading = (s: any) => s.auth.isLoading
 export const selectAuthLoadingContext = (s: any) => s.auth.loadingContext
 export const selectAuthError = (s: any) => s.auth.error
 export const selectAuthHydrated = (s: any) => s.auth.hydrated
+export const selectPendingEmailConfirmation = (s: any) =>
+  s.auth.pendingEmailConfirmation
+export const selectPendingConfirmationEmail = (s: any) =>
+  s.auth.pendingConfirmationEmail
